@@ -18,9 +18,11 @@ import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
 import AdminNotificationsPage from "./pages/admin/AdminNotificationsPage";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import AdminOutboxPage from "./pages/admin/AdminOutboxPage";
+import OperationsLayout from "./layouts/OperationsLayout";
+import OperationsDashboardPage from "./pages/operations/OperationsDashboardPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
-import { AdminRoute, ProtectedRoute } from "./routes/ProtectedRoute";
+import { AdminRoute, OperationsRoute, ProtectedRoute } from "./routes/ProtectedRoute";
 
 export default function App() {
   return (
@@ -73,6 +75,13 @@ export default function App() {
         />
         <Route path="forbidden" element={<ForbiddenPage />} />
         <Route path="*" element={<NotFoundPage />} />
+      </Route>
+      <Route
+        path="operations"
+        element={<OperationsRoute><OperationsLayout /></OperationsRoute>}
+      >
+        <Route index element={<OperationsDashboardPage />} />
+        <Route path="housekeeping" element={<OperationsDashboardPage />} />
       </Route>
       <Route
         path="admin"

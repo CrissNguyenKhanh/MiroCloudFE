@@ -13,6 +13,8 @@ import { clearApiSession, getApiSession, setApiSession } from "../api/session";
 
 const AuthContext = createContext(null);
 const MOCK_SESSION_KEY = "cloudstay.mock-session.v1";
+const OPERATIONS_ROLES = ["RECEPTIONIST", "HOUSEKEEPING", "MANAGER", "ADMIN"];
+const roleOf = (user) => String(user?.role ?? "").toUpperCase();
 
 function readSavedMockUser() {
   if (!isMockMode) return null;
@@ -133,6 +135,8 @@ export function AuthProvider({ children }) {
       user,
       isAuthenticated: Boolean(user),
       isAdmin: user?.role === "admin" || user?.role === "ADMIN",
+      hasAnyRole: (...roles) => roles.flat().map((role) => String(role).toUpperCase()).includes(roleOf(user)),
+      isOperationsStaff: OPERATIONS_ROLES.includes(roleOf(user)),
       isAuthenticating,
       isInitializing,
       restoreError,
