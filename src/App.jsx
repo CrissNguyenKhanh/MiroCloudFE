@@ -20,6 +20,7 @@ import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import AdminOutboxPage from "./pages/admin/AdminOutboxPage";
 import OperationsLayout from "./layouts/OperationsLayout";
 import OperationsDashboardPage from "./pages/operations/OperationsDashboardPage";
+import OperationsRoomMapPage from "./pages/operations/OperationsRoomMapPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import { AdminRoute, OperationsRoute, ProtectedRoute } from "./routes/ProtectedRoute";
@@ -82,6 +83,7 @@ export default function App() {
       >
         <Route index element={<OperationsDashboardPage />} />
         <Route path="housekeeping" element={<OperationsDashboardPage />} />
+        <Route path="rooms" element={<OperationsRoomMapPage />} />
       </Route>
       <Route
         path="admin"

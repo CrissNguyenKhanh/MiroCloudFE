@@ -1,4 +1,4 @@
-import { BedDouble, BookOpenCheck, ChevronLeft, LogOut } from 'lucide-react'
+import { BedDouble, BookOpenCheck, ChevronLeft, LayoutGrid, LogOut } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import Brand from '../components/common/Brand'
 import { useAuth } from '../contexts/AuthContext'
@@ -18,6 +18,7 @@ export default function OperationsLayout() {
       <Brand light />
       <div className="admin-sidebar__label">Hotel Operations</div>
       <nav aria-label="Điều hướng vận hành">
+        <NavLink to="/operations/rooms" className={linkClass}><LayoutGrid /> Sơ đồ phòng</NavLink>
         {receptionRoles.includes(role) && <NavLink end to="/operations" className={linkClass}><BookOpenCheck /> Tổng quan lễ tân</NavLink>}
         {housekeepingRoles.includes(role) && <NavLink to="/operations/housekeeping" className={linkClass}><BedDouble /> Nhiệm vụ buồng phòng</NavLink>}
       </nav>

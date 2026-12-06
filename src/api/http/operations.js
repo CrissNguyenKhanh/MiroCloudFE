@@ -14,5 +14,13 @@ export function createOperationsHttpApi(request) {
         method: 'PATCH', body: toApi(payload),
       }))
     },
+    async getOperationRooms(params = {}) {
+      return fromApi(await request('/api/v1/operations/rooms', { query: params }))
+    },
+    async updateRoomOperationStatus(roomId, payload = {}) {
+      return fromApi(await request(`/api/v1/operations/rooms/${encodeURIComponent(roomId)}/status`, {
+        method: 'PATCH', body: payload,
+      }))
+    },
   }
 }
