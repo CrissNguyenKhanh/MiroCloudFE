@@ -1,0 +1,142 @@
+.invoice-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 62rem;
+}
+
+.invoice-actions, .invoice-filter {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+}
+
+.invoice-filter label {
+  display: grid;
+  gap: .4rem;
+  min-width: min(14rem, 100%);
+}
+
+.invoice-filter input, .invoice-filter select {
+  width: 100%;
+  padding: .6rem;
+  border-radius: .5rem;
+  border: 1px solid #a9b6c4;
+  background: #fff;
+  font: inherit;
+}
+
+.invoice-print-sheet, .invoice-record {
+  padding: clamp(1rem, 4vw, 2rem);
+  background: #fff;
+  border: 1px solid #d4dce2;
+  border-radius: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.invoice-sheet-header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  border-bottom: 1px solid #d4dce2;
+  padding-bottom: 1rem;
+}
+
+.invoice-sheet-header h1 {
+  font-size: clamp(1.75rem, 5vw, 2.8rem);
+  margin: .35rem 0;
+}
+
+.invoice-brand {
+  font-size: 1.15rem;
+}
+
+.invoice-number {
+  display: grid;
+  align-content: start;
+  gap: .25rem;
+  min-width: 10rem;
+}
+
+.invoice-number strong {
+  font-size: 1.2rem;
+}
+
+.invoice-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: .7rem 1rem;
+}
+
+.invoice-facts dt {
+  font-size: .9rem;
+}
+
+.invoice-facts dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.invoice-amounts {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.invoice-amounts :is(th, td) {
+  padding: .65rem .45rem;
+  border-bottom: 1px solid #d4dce2;
+}
+
+.invoice-amounts :is(th, td):last-child {
+  text-align: right;
+}
+
+.invoice-amounts tfoot {
+  font-weight: 700;
+}
+
+.invoice-reconciliation, .invoice-note {
+  margin: 1rem 0;
+}
+
+.invoice-reconciliation h2 {
+  font-size: 1.18rem;
+}
+
+.invoice-print-only {
+  display: none;
+}
+
+@media print {
+  body:has(.invoice-print-sheet) .app-shell > :not(main),
+  .invoice-print-sheet .invoice-screen-only,
+  .invoice-page > .invoice-screen-only {
+    display: none !important;
+  }
+
+  body:has(.invoice-print-sheet) main > .section,
+  .invoice-page, .invoice-print-sheet {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: none;
+  }
+
+  .invoice-print-sheet {
+    border: 0;
+    border-radius: 0;
+    color: #111;
+    background: #fff;
+  }
+
+  .invoice-print-only {
+    display: inline;
+  }
+
+  .invoice-sheet-header, .invoice-amounts tr {
+    break-inside: avoid;
+  }
+}

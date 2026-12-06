@@ -107,6 +107,9 @@ function BookingResult({ bookingId, userId }) {
         )}
 
         <div className="result-card__actions">
+          {api.invoices && booking.paymentStatus === "succeeded" && (
+            <Link className="button button--outline" to={`/invoices?booking_id=${encodeURIComponent(bookingId)}`}>Xem chứng từ</Link>
+          )}
           <Link className="button button--navy" to="/bookings">Xem đơn của tôi</Link>
           <Link className="button button--outline" to="/">Về trang chủ</Link>
         </div>

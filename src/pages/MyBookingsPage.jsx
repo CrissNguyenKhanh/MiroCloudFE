@@ -362,6 +362,9 @@ export default function MyBookingsPage() {
                           >
                             Xem chi tiết & thanh toán
                           </Link>
+                          {api.invoices && booking.paymentStatus === "succeeded" && (
+                            <Link className="text-link" to={`/invoices?booking_id=${encodeURIComponent(booking.id)}`}>Xem chứng từ</Link>
+                          )}
                           {booking.canCancel && booking.paymentStatus !== "succeeded" && (
                             <button
                               type="button"

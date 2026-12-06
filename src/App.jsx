@@ -32,6 +32,8 @@ import { AdminRoute, ProtectedRoute } from "./routes/ProtectedRoute";
 const ServiceCatalogAdminPage = lazy(() => import("./pages/ServiceCatalogAdminPage"));
 const MembershipPage = lazy(() => import("./pages/MembershipPage"));
 const MembershipManagementPage = lazy(() => import("./pages/MembershipManagementPage"));
+const InvoicesPage = lazy(() => import("./pages/InvoicesPage"));
+const InvoiceDetailPage = lazy(() => import("./pages/InvoiceDetailPage"));
 const RefundsPage = lazy(() => import("./pages/RefundsPage"));
 const StaffBookingBillingPage = lazy(() => import("./pages/StaffBookingBillingPage"));
 
@@ -54,6 +56,10 @@ export default function App() {
         <Route path="payments/refunds" element={<ProtectedRoute>
           <Suspense fallback={<LoadingState label="Đang mở hoàn tiền…" />}><RefundsPage /></Suspense>
         </ProtectedRoute>} />
+        <Route path="invoices" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở chứng từ…" />}><InvoicesPage /></Suspense></ProtectedRoute>} />
+        <Route path="invoices/:id" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở chứng từ…" />}><InvoiceDetailPage /></Suspense></ProtectedRoute>} />
+        <Route path="invoices/staff" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở chứng từ…" />}><InvoicesPage staff /></Suspense></ProtectedRoute>} />
+        <Route path="invoices/staff/:id" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở chứng từ…" />}><InvoiceDetailPage staff /></Suspense></ProtectedRoute>} />
         <Route path="membership" element={<ProtectedRoute>
           <Suspense fallback={<LoadingState label="Đang mở hồ sơ thành viên…" />}><MembershipPage /></Suspense>
         </ProtectedRoute>} />

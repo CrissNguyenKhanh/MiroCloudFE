@@ -12,6 +12,7 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { useAuth } from "../../contexts/AuthContext";
+import { canReadOwnInvoices, canReadStaffInvoices } from "../invoices/invoiceFormat";
 import { canManageMembership, canReadMembership } from "../membership/access";
 import { canManageOrders, canViewOwnOrders } from "../services/orderManagement";
 import { canAdministerCatalog } from "../services/catalogAdminAccess";
@@ -219,6 +220,12 @@ export default function Header() {
                   )}
                   {api.membership && canManageMembership(user.role) && (
                     <NavLink to="/membership/manage" onClick={closeMenus}>Quản lý thành viên</NavLink>
+                  )}
+                  {api.invoices && canReadOwnInvoices(user.role) && (
+                    <NavLink to="/invoices" onClick={closeMenus}>Chứng từ của tôi</NavLink>
+                  )}
+                  {api.invoices && canReadStaffInvoices(user.role) && (
+                    <NavLink to="/invoices/staff" onClick={closeMenus}>Phát hành chứng từ</NavLink>
                   )}
                   {api.refunds && canManageOrders(user.role) && (
                     <NavLink to="/payments/refunds" onClick={closeMenus}>Hoàn tiền</NavLink>

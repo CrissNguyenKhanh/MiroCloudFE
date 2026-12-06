@@ -167,6 +167,7 @@ function RefundWorkspace({ user, role, bookingId }) {
       </section> : <p>{row.eligibility.eligible ? "Đủ điều kiện hoàn tiền toàn phần." : blockers[row.eligibility.blocker]}</p>}
       {manage && row.eligibility.eligible && <button className="button button--copper" type="button"
         disabled={Boolean(pending) || busy} onClick={() => setSelected(row)}>Hoàn tiền</button>}
+      {api.invoices && <Link className="text-link" to={`/invoices/staff?q=${encodeURIComponent(row.paymentId)}`}>Tra cứu chứng từ</Link>}
       <Link className="text-link" to={`/services/manage/billing/${row.bookingId}`}>Xem tổng kết chi phí</Link>
     </article>)}
     {result.list && (page > 1 || result.list.meta.hasMore) && <nav aria-label="Phân trang giao dịch" className="pagination">
