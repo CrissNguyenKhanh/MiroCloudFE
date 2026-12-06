@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, CircleX, X } from 'lucide-react'
 import { api } from '../../api'
 import { getErrorMessage } from '../../api/errors'
@@ -163,7 +164,10 @@ export default function AdminBookingsPage() {
                         <td>{formatCurrency(booking.totalPrice)}</td>
                         <td><PaymentStatusBadge status={booking.paymentStatus} /></td>
                         <td><StatusBadge status={booking.status} /></td>
-                        <td>{booking.status === 'confirmed' && booking.paymentStatus !== 'succeeded' && <button className="table-danger-action" type="button" onClick={() => { setCancelTarget(booking); setReason('') }}><CircleX /> Hủy</button>}</td>
+                        <td>
+                          {api.bookingBilling && <Link className="text-link" to={`/services/manage/billing/${booking.id}`}>Xem chi phí</Link>}
+                          {booking.status === 'confirmed' && booking.paymentStatus !== 'succeeded' && <button className="table-danger-action" type="button" onClick={() => { setCancelTarget(booking); setReason('') }}><CircleX /> Hủy</button>}
+                        </td>
                       </tr>
                     )
                   })}

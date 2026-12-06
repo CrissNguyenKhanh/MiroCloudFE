@@ -114,6 +114,7 @@ function StaffDetail({ id }) {
       <button key={next} type="button" className="button button--outline" onClick={() => setAction(next)}>
         {actionLabels[next]}
       </button>)}</div>
+    {api.bookingBilling && <p><Link className="text-link" to={`/services/manage/billing/${order.bookingId}`}>Xem tổng kết chi phí</Link></p>}
     <h2>Lịch sử xử lý</h2>
     {order.history.length ? <ol className="service-management__history">{order.history.map((event) => <li key={event.fromVersion}>
       <ServiceOrderStatus status={event.fromStatus} /> → <ServiceOrderStatus status={event.toStatus} />

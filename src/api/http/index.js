@@ -1,5 +1,6 @@
 import { createHttpClient } from "../client";
 import { apiConfig } from "../config";
+import { createBookingBillingHttpApi } from "./bookingBilling";
 import { createBookingsHttpApi } from "./bookings";
 import { createIdentityHttpApi } from "./identity";
 import { createMediaHttpApi } from "./media";
@@ -33,6 +34,7 @@ export function createHttpApi(config = apiConfig) {
     serviceCatalogAdmin: createServiceCatalogAdminHttpApi(bookingRequest, config.catalogImageHosts),
     serviceOrders: createServiceOrdersHttpApi(bookingRequest),
     bookings: createBookingsHttpApi(bookingRequest),
+    bookingBilling: createBookingBillingHttpApi(bookingRequest),
     payments: createPaymentsHttpApi(bookingRequest),
     media: createMediaHttpApi(bookingRequest),
     reviews: createReviewsHttpApi(bookingRequest),

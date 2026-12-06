@@ -30,6 +30,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import { AdminRoute, ProtectedRoute } from "./routes/ProtectedRoute";
 
 const ServiceCatalogAdminPage = lazy(() => import("./pages/ServiceCatalogAdminPage"));
+const StaffBookingBillingPage = lazy(() => import("./pages/StaffBookingBillingPage"));
 
 export default function App() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="services/orders/:orderId" element={<ProtectedRoute><ServiceOrderResultPage /></ProtectedRoute>} />
         <Route path="services/manage" element={<ProtectedRoute><ServiceOrderManagementPage /></ProtectedRoute>} />
         <Route path="services/manage/:id" element={<ProtectedRoute><ServiceOrderManagementPage /></ProtectedRoute>} />
+        <Route path="services/manage/billing/:bookingId" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở tổng kết chi phí…" />}><StaffBookingBillingPage /></Suspense></ProtectedRoute>} />
         <Route path="rooms/:roomId" element={<RoomDetailPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarCheck2, Check, Copy, Home, MapPin } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { api } from '../api'
@@ -8,6 +8,8 @@ import PaymentPanel from '../components/payments/PaymentPanel'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { formatCurrency, formatDateVN } from '../utils/date'
+
+const BillingSummary = lazy(() => import('../components/billing/BillingSummary'))
 
 export default function BookingResultPage() {
   const { bookingId } = useParams()
@@ -21,6 +23,7 @@ function BookingResult({ bookingId, userId }) {
   const optimisticBooking = bookingFromCheckout?.id === bookingId && bookingFromCheckout?.userId === userId
     ? bookingFromCheckout : null
   const [booking, setBooking] = useState(optimisticBooking)
+  const [showBilling, setShowBilling] = useState(false)
   const [status, setStatus] = useState(optimisticBooking ? 'refreshing' : 'loading')
   const [error, setError] = useState('')
   const { showToast } = useToast()
@@ -85,6 +88,18 @@ function BookingResult({ bookingId, userId }) {
             setBooking((current) => ({ ...current, ...changes }))
           }
         />
+
+        {api.bookingBilling && (
+          <section className="booking-billing" aria-label="Tổng kết chi phí booking">
+            <button className="button button--outline" type="button" aria-expanded={showBilling}
+              onClick={() => setShowBilling((current) => !current)}>
+              {showBilling ? "Ẩn tổng kết chi phí" : "Xem tổng kết chi phí"}
+            </button>
+            {showBilling && <Suspense fallback={<LoadingState compact label="Đang mở tổng kết chi phí…" />}>
+              <BillingSummary bookingId={bookingId} revision={booking.paymentStatus} />
+            </Suspense>}
+          </section>
+        )}
 
         <div className="result-card__actions">
           <Link className="button button--navy" to="/bookings">Xem đơn của tôi</Link>
