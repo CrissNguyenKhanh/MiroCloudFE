@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, getErrorMessage } from "../api";
 import { ErrorState, LoadingState } from "../components/common/States";
+import LoyaltyPanel from "../components/membership/LoyaltyPanel";
 import MemberCard from "../components/membership/MemberCard";
 import { canEnrollMembership, canReadMembership } from "../components/membership/access";
 import { useAuth } from "../contexts/AuthContext";
@@ -83,6 +84,7 @@ function OwnMembership({ allowEnrollment }) {
     {member ? <MemberCard member={member} /> : <p>Bạn chưa tham gia chương trình thành viên CloudStay.</p>}
     {allowEnrollment && <button className="button button--navy" type="button"
       onClick={() => setConfirmation(action)}>{actions[action].label}</button>}
+    {member && api.loyalty && <LoyaltyPanel />}
     {confirmation && <ConfirmMembership action={confirmation} busy={saving}
       close={() => setConfirmation(null)} confirm={confirm} />}
   </>;

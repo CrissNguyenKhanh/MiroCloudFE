@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api";
 import { EmptyState, ErrorState, LoadingState } from "../components/common/States";
+import LoyaltyPanel from "../components/membership/LoyaltyPanel";
 import MemberCard, { memberDate, memberStatus } from "../components/membership/MemberCard";
 import { canManageMembership } from "../components/membership/access";
 import { useAuth } from "../contexts/AuthContext";
@@ -83,7 +84,10 @@ function MemberDetail({ id }) {
     <h1>Chi tiết thành viên</h1>
     {result.loading && <LoadingState label="Đang tải hồ sơ thành viên…" />}
     {result.error && <ErrorState message={result.error} onRetry={() => setAttempt(attempt + 1)} />}
-    {result.member && <MemberCard member={result.member} />}
+    {result.member && <>
+      <MemberCard member={result.member} />
+      {api.loyalty && <LoyaltyPanel staffMembershipId={result.member.id} />}
+    </>}
   </>;
 }
 

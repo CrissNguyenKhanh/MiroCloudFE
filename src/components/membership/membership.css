@@ -54,3 +54,47 @@
   align-items: center;
   gap: .65rem;
 }
+
+.loyalty-panel {
+  max-width: 38rem;
+  margin-block: 1.5rem;
+}
+
+.loyalty-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+}
+
+.loyalty-totals > div {
+  padding: .85rem 1rem;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: .65rem;
+  overflow-wrap: anywhere;
+}
+
+.loyalty-totals dd {
+  font-size: 1.25rem;
+  font-weight: 650;
+  margin: .2rem 0 0;
+}
+
+.loyalty-history {
+  padding: 0;
+  list-style: none;
+}
+
+.loyalty-history li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  padding-block: .6rem;
+  border-bottom: 1px solid var(--line, #e2e8f0);
+  overflow-wrap: anywhere;
+}
+
+.loyalty-history time {
+  display: block;
+  font-size: .875rem;
+}
