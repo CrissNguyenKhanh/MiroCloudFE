@@ -67,7 +67,7 @@ export default function BillingSummary({ bookingId, staff = false, revision }) {
         <h3>Tổng chi phí lưu trú</h3>
         <dl>
           <MoneyRow label="Tổng chi phí" amount={totals.chargedAmount} field="total-charge" />
-          <MoneyRow label="Đã thanh toán" amount={totals.paidAmount} field="total-paid" />
+          <MoneyRow label={room.refundedAmount > 0 ? "Thực thu" : "Đã thanh toán"} amount={totals.paidAmount} field="total-paid" />
           <MoneyRow label="Còn phải thanh toán" amount={totals.dueAmount} field="total-due" />
         </dl>
         <button className="button button--outline" type="button" onClick={retry}>Cập nhật chi phí</button>

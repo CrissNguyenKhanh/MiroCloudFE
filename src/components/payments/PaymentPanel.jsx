@@ -152,7 +152,7 @@ function ScopedPaymentPanel({ booking, onPaymentChange, slot }) {
         <span className="payment-panel__icon"><CreditCard /></span>
         <div>
           <span className="eyebrow">Thanh toán mô phỏng</span>
-          <h2 id="payment-panel-title">Xác nhận thanh toán booking</h2>
+          <h2 id="payment-panel-title">{cancelled && paid ? "Thanh toán gốc" : "Xác nhận thanh toán booking"}</h2>
         </div>
         <PaymentStatusBadge status={status} />
       </div>
@@ -164,7 +164,7 @@ function ScopedPaymentPanel({ booking, onPaymentChange, slot }) {
 
       {loading && <p className="inline-notice">Đang đối chiếu trạng thái thanh toán…</p>}
       {(error || storageFailed) && <p className="inline-notice inline-notice--warning" role="alert"><CircleAlert /> {error || storageMessage}</p>}
-      {paid && <p className="inline-notice inline-notice--success"><ShieldCheck /> Backend đã xác nhận thanh toán MOCK thành công. Booking này không thể hủy khi chưa có quy trình hoàn tiền.</p>}
+      {paid && <p className="inline-notice inline-notice--success"><ShieldCheck /> {cancelled ? "Thanh toán MOCK gốc đã thành công." : "Backend đã xác nhận thanh toán MOCK thành công. Booking đã thanh toán cần nhân viên xử lý hoàn tiền."}</p>}
       {status === "failed" && <p className="inline-notice inline-notice--warning">Lần mô phỏng trước thất bại{payment?.failureReason ? `: ${payment.failureReason}` : "."} Bạn có thể thử lại bằng một yêu cầu mới.</p>}
       {cancelled && <p className="inline-notice inline-notice--warning">Booking đã hủy nên không thể thanh toán.</p>}
 

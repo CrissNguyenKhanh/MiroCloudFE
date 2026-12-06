@@ -80,7 +80,7 @@ function BookingResult({ bookingId, userId }) {
         <div className="result-details">
           <div><CalendarCheck2 /><span><small>Thời gian</small><strong>{formatDateVN(booking.checkInDate)} — {formatDateVN(booking.checkOutDate)}</strong><small>{booking.nights} đêm · {booking.guests} khách</small></span></div>
           <div><Home /><span><small>Hạng phòng</small><strong>{booking.room?.name || booking.roomName || 'Thông tin phòng'}</strong><small>Phòng {booking.room?.roomNumber || booking.roomNumber || '—'}</small></span></div>
-          <div><MapPin /><span><small>Tổng đã xác nhận</small><strong>{formatCurrency(booking.totalPrice)}</strong><small>Giá do booking backend trả về</small></span></div>
+          <div><MapPin /><span><small>{cancelled ? 'Giá lúc đặt' : 'Tổng đã xác nhận'}</small><strong>{formatCurrency(booking.totalPrice)}</strong><small>Giá do booking backend trả về</small></span></div>
         </div>
 
         <PaymentPanel
