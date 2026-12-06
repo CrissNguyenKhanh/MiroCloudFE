@@ -1,30 +1,44 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarCheck2, Check, Copy, Home, MapPin } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { getErrorMessage } from '../api/errors'
 import { ErrorState, LoadingState } from '../components/common/States'
 import PaymentPanel from '../components/payments/PaymentPanel'
+import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { formatCurrency, formatDateVN } from '../utils/date'
 
 export default function BookingResultPage() {
   const { bookingId } = useParams()
+  const { user } = useAuth()
+  return <BookingResult key={JSON.stringify([user?.id, bookingId])} bookingId={bookingId} userId={user?.id} />
+}
+
+function BookingResult({ bookingId, userId }) {
   const location = useLocation()
-  const optimisticBooking = location.state?.booking?.id === bookingId ? location.state.booking : null
+  const bookingFromCheckout = location.state?.booking
+  const optimisticBooking = bookingFromCheckout?.id === bookingId && bookingFromCheckout?.userId === userId
+    ? bookingFromCheckout : null
   const [booking, setBooking] = useState(optimisticBooking)
   const [status, setStatus] = useState(optimisticBooking ? 'refreshing' : 'loading')
   const [error, setError] = useState('')
   const { showToast } = useToast()
   const hasCurrentBooking = booking?.id === bookingId
+  const generation = useRef(0)
 
   const loadBooking = useCallback(async () => {
+    const request = ++generation.current
     setStatus((current) => current === 'success' || current === 'refreshing' ? 'refreshing' : 'loading')
     setError('')
     try {
-      setBooking(await api.bookings.getById(bookingId))
+      const next = await api.bookings.getById(bookingId)
+      if (request !== generation.current) return
+      setBooking((current) => current?.id === next.id && current.paymentStatus === 'succeeded'
+        ? { ...next, paymentStatus: 'succeeded', canCancel: false } : next)
       setStatus('success')
     } catch (loadError) {
+      if (request !== generation.current) return
       setError(getErrorMessage(loadError))
       setStatus(hasCurrentBooking ? 'stale' : 'error')
     }
@@ -32,6 +46,7 @@ export default function BookingResultPage() {
 
   useEffect(() => {
     loadBooking()
+    return () => { generation.current += 1 }
   }, [bookingId])
 
   const copyCode = async () => {
@@ -65,6 +80,7 @@ export default function BookingResultPage() {
 
         <PaymentPanel
           booking={booking}
+          userId={userId}
           onPaymentChange={(changes) =>
             setBooking((current) => ({ ...current, ...changes }))
           }

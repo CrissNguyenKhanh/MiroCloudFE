@@ -33,7 +33,8 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
   return async function request(path, options = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
-    const token = getApiSession().accessToken;
+    const requestSession = getApiSession();
+    const token = requestSession.accessToken;
     const headers = new Headers(options.headers);
     const isFormData =
       typeof FormData !== "undefined" && options.body instanceof FormData;
@@ -57,7 +58,7 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
 
       const contentType = response.headers.get("content-type") ?? "";
       let payload = null;
-      if (response.status === 401) announceUnauthorized();
+      if (response.status === 401 && getApiSession() === requestSession) announceUnauthorized();
 
       if (response.status !== 204) {
         if (!contentType.toLowerCase().includes("json")) {
