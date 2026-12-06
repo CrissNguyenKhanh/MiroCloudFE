@@ -16,7 +16,7 @@ function ServiceImage({ url, name }) {
   );
 }
 
-export default function ServiceCatalogCard({ service }) {
+export default function ServiceCatalogCard({ service, action }) {
   const available = service.availabilityStatus === "AVAILABLE";
   return (
     <article className="room-card service-card">
@@ -30,6 +30,7 @@ export default function ServiceCatalogCard({ service }) {
             {available ? "Đang khả dụng" : "Tạm không khả dụng"}
           </span>
         </div>
+        {available && action}
       </div>
     </article>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { EmptyState, ErrorState, LoadingState } from "../components/common/States";
 import ServiceCatalogCard from "../components/services/ServiceCatalogCard";
@@ -29,7 +30,11 @@ function CatalogContent({ catalog }) {
   if (result.items.length === 0) return <EmptyState title="Chưa có dịch vụ" />;
   return (
     <div className="room-grid service-catalog-grid">
-      {result.items.map((service) => <ServiceCatalogCard key={service.id} service={service} />)}
+      {result.items.map((service) => (
+        <ServiceCatalogCard key={service.id} service={service} action={api.serviceOrders && (
+          <Link className="button button--outline" to={`/services/${service.id}/order`}>Đặt dịch vụ</Link>
+        )} />
+      ))}
     </div>
   );
 }

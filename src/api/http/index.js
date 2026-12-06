@@ -8,6 +8,7 @@ import { createPaymentsHttpApi } from "./payments";
 import { createReviewsHttpApi } from "./reviews";
 import { createRoomsHttpApi } from "./rooms";
 import { createServiceCatalogHttpApi } from "./serviceCatalog";
+import { createServiceOrdersHttpApi } from "./serviceOrders";
 
 export function createHttpApi(config = apiConfig) {
   const timeoutMs = config.timeoutMs ?? apiConfig.timeoutMs;
@@ -28,6 +29,7 @@ export function createHttpApi(config = apiConfig) {
     identity: createIdentityHttpApi(identityRequest),
     rooms: createRoomsHttpApi(bookingRequest),
     serviceCatalog: createServiceCatalogHttpApi(bookingRequest, config.catalogImageHosts),
+    serviceOrders: createServiceOrdersHttpApi(bookingRequest),
     bookings: createBookingsHttpApi(bookingRequest),
     payments: createPaymentsHttpApi(bookingRequest),
     media: createMediaHttpApi(bookingRequest),
