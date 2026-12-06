@@ -78,7 +78,9 @@ describe('Operations portal', () => {
     render(tree('/operations/housekeeping'))
     fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu dọn' }))
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('task-1', { status: 'IN_PROGRESS' }))
-    expect((await screen.findAllByText('IN_PROGRESS')).length).toBeGreaterThan(0)
+    const taskRow = screen.getByText('204 · Deluxe').closest('tr')
+    expect(await within(taskRow).findByRole('button', { name: 'Hoàn tất' })).toBeInTheDocument()
+    expect(within(taskRow).queryByRole('button', { name: 'Bắt đầu dọn' })).toBeNull()
   })
 
   it('renders housekeeping loading and error states', async () => {
