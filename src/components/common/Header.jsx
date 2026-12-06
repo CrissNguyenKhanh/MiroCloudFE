@@ -12,6 +12,7 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { useAuth } from "../../contexts/AuthContext";
+import { canManageOrders, canViewOwnOrders } from "../services/orderManagement";
 import { useToast } from "../../contexts/ToastContext";
 import {
   createNotificationSocket,
@@ -27,6 +28,8 @@ const navItems = [
   { to: "/rooms", label: "Phòng" },
   { to: "/services", label: "Dịch vụ" },
   { to: "/bookings", label: "Đơn của tôi", protected: true },
+  { to: "/services/orders", label: "Đơn dịch vụ", protected: true, allowed: canViewOwnOrders },
+  { to: "/services/manage", label: "Quản lý dịch vụ", protected: true, allowed: canManageOrders },
   { to: "/notifications", label: "Thông báo", protected: true },
 ];
 
@@ -154,6 +157,7 @@ export default function Header() {
         >
           {navItems.map((item) => {
             if (item.protected && !isAuthenticated) return null;
+            if (item.allowed && !item.allowed(user?.role)) return null;
             return (
               <NavLink
                 key={item.to}

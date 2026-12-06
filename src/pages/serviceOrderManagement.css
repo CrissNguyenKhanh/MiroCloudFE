@@ -1,0 +1,36 @@
+.service-management__filters, .service-management__actions {
+  display: flex;
+  gap: .75rem;
+  flex-wrap: wrap;
+  align-items: end;
+}
+
+.service-management__filters label {
+  display: grid;
+  gap: .3rem;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.service-management__filters input, .service-management__filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+.service-management__table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.service-management__detail, .service-management__history li {
+  overflow-wrap: anywhere;
+}
+
+.service-management__history li {
+  margin-block: .75rem;
+}
+
+.service-management__history time, .service-management__history li > span:not(.status-badge) {
+  display: block;
+  margin-top: .25rem;
+}

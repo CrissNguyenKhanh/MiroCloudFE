@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api";
 import { ErrorState, LoadingState } from "../components/common/States";
 import { useAuth } from "../contexts/AuthContext";
+import ServiceOrderStatus from "../components/services/ServiceOrderStatus";
 import { formatCurrency } from "../utils/date";
 import "./serviceOrdering.css";
 
@@ -31,6 +32,7 @@ function Receipt({ orderId, userId }) {
   return (
     <div className="service-order__form">
       <h1>Đã đặt dịch vụ</h1>
+      {order.status && <ServiceOrderStatus status={order.status} />}
       {state?.priceChanged && state.userId === userId && state.orderId === order.id &&
         <p role="status" className="inline-notice">Giá đã cập nhật lúc đặt. Tổng thực tế hiển thị bên dưới.</p>}
       <dl className="service-order__receipt">
