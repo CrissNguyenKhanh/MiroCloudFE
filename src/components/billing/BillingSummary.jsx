@@ -40,7 +40,11 @@ export default function BillingSummary({ bookingId, staff = false, revision }) {
         <dl>
           <MoneyRow label="Giá phòng lúc đặt" amount={room.bookedAmount} />
           <MoneyRow label="Phí phòng được tính" amount={room.chargedAmount} />
-          <MoneyRow label="Tiền phòng đã thanh toán" amount={room.paidAmount} field="room-paid" />
+          {room.refundedAmount > 0 ? <>
+            <MoneyRow label="Tiền phòng đã thu" amount={room.grossPaidAmount} field="room-gross" />
+            <MoneyRow label="Tiền phòng đã hoàn" amount={room.refundedAmount} field="room-refunded" />
+            <MoneyRow label="Tiền phòng thực thu" amount={room.netPaidAmount} field="room-paid" />
+          </> : <MoneyRow label="Tiền phòng đã thanh toán" amount={room.paidAmount} field="room-paid" />}
           <MoneyRow label="Tiền phòng còn phải trả" amount={room.dueAmount} />
         </dl>
       </section>

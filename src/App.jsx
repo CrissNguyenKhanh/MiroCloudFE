@@ -32,6 +32,7 @@ import { AdminRoute, ProtectedRoute } from "./routes/ProtectedRoute";
 const ServiceCatalogAdminPage = lazy(() => import("./pages/ServiceCatalogAdminPage"));
 const MembershipPage = lazy(() => import("./pages/MembershipPage"));
 const MembershipManagementPage = lazy(() => import("./pages/MembershipManagementPage"));
+const RefundsPage = lazy(() => import("./pages/RefundsPage"));
 const StaffBookingBillingPage = lazy(() => import("./pages/StaffBookingBillingPage"));
 
 export default function App() {
@@ -50,6 +51,9 @@ export default function App() {
         <Route path="services/manage" element={<ProtectedRoute><ServiceOrderManagementPage /></ProtectedRoute>} />
         <Route path="services/manage/:id" element={<ProtectedRoute><ServiceOrderManagementPage /></ProtectedRoute>} />
         <Route path="services/manage/billing/:bookingId" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở tổng kết chi phí…" />}><StaffBookingBillingPage /></Suspense></ProtectedRoute>} />
+        <Route path="payments/refunds" element={<ProtectedRoute>
+          <Suspense fallback={<LoadingState label="Đang mở hoàn tiền…" />}><RefundsPage /></Suspense>
+        </ProtectedRoute>} />
         <Route path="membership" element={<ProtectedRoute>
           <Suspense fallback={<LoadingState label="Đang mở hồ sơ thành viên…" />}><MembershipPage /></Suspense>
         </ProtectedRoute>} />

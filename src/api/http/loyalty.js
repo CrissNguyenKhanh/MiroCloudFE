@@ -19,8 +19,9 @@ function unwrap(input, query) {
   }
   const history = transactions.map((entry) => {
     const { id, transactionType, pointsDelta, createdAt } = entry ?? {};
-    if (typeof id !== "string" || !uuid.test(id) || transactionType !== "EARN"
-        || !decimal(pointsDelta) || pointsDelta === "0" || !date(createdAt)) throw invalid();
+    if (typeof id !== "string" || !uuid.test(id) || !["EARN", "REVERSAL"].includes(transactionType)
+        || typeof pointsDelta !== "string"
+        || !(transactionType === "EARN" ? /^[1-9][0-9]*$/ : /^-[1-9][0-9]*$/).test(pointsDelta) || !date(createdAt)) throw invalid();
     return { id, transactionType, pointsDelta, createdAt };
   });
   const summary = { balance, totalEarned, policy, transactions:history, meta };

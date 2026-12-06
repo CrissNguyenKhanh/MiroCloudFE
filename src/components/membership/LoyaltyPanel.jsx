@@ -44,8 +44,8 @@ export default function LoyaltyPanel({ staffMembershipId, membershipVersion }) {
       {summary.transactions.length === 0 ? <EmptyState title="Chưa có giao dịch điểm" /> : (
         <ul className="loyalty-history">{summary.transactions.map((entry) => (
           <li key={entry.id}>
-            <span>Tiền phòng MOCK <time dateTime={entry.createdAt}>{memberDate(entry.createdAt)}</time></span>
-            <strong>+{numbers.format(BigInt(entry.pointsDelta))} điểm</strong>
+            <span>{entry.transactionType === "REVERSAL" ? "Thu hồi do hoàn tiền MOCK" : "Tiền phòng MOCK"} <time dateTime={entry.createdAt}>{memberDate(entry.createdAt)}</time></span>
+            <strong>{entry.pointsDelta.startsWith("-") ? "" : "+"}{numbers.format(BigInt(entry.pointsDelta))} điểm</strong>
           </li>
         ))}</ul>
       )}

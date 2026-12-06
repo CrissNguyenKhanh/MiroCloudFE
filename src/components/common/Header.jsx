@@ -220,6 +220,9 @@ export default function Header() {
                   {api.membership && canManageMembership(user.role) && (
                     <NavLink to="/membership/manage" onClick={closeMenus}>Quản lý thành viên</NavLink>
                   )}
+                  {api.refunds && canManageOrders(user.role) && (
+                    <NavLink to="/payments/refunds" onClick={closeMenus}>Hoàn tiền</NavLink>
+                  )}
                   {isAdmin && (
                     <NavLink to="/admin" onClick={closeMenus}>
                       <ShieldCheck size={17} /> Quản trị

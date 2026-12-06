@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { getErrorMessage } from '../api/errors'
 import { ErrorState, LoadingState } from '../components/common/States'
+import RefundReceipt from '../components/payments/RefundReceipt'
 import PaymentPanel from '../components/payments/PaymentPanel'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
@@ -60,13 +61,14 @@ function BookingResult({ bookingId, userId }) {
   if (status === 'error') return <div className="page-state-wrap"><ErrorState message={error} onRetry={loadBooking} /></div>
   if (status === 'loading' || !hasCurrentBooking) return <div className="page-state-wrap"><LoadingState label="Đang lấy kết quả đặt phòng…" /></div>
 
+  const cancelled = booking.status === 'cancelled'
   return (
     <div className="page page--soft result-page">
       <section className="result-card">
         <div className="result-card__success"><Check /></div>
-        <span className="eyebrow">Đặt phòng thành công</span>
-        <h1>Kỳ nghỉ của bạn đã sẵn sàng.</h1>
-        <p>CloudStay đã ghi nhận booking. Thông báo có thể xuất hiện sau khi hệ thống xử lý outbox.</p>
+        <span className="eyebrow">{cancelled ? 'Booking đã hủy' : 'Đặt phòng thành công'}</span>
+        <h1>{cancelled ? 'Đặt phòng đã được hủy.' : 'Kỳ nghỉ của bạn đã sẵn sàng.'}</h1>
+        {!cancelled && <p>CloudStay đã ghi nhận booking. Thông báo có thể xuất hiện sau khi hệ thống xử lý outbox.</p>}
         {status === 'stale' && <p className="inline-notice inline-notice--warning">Chưa tải lại được dữ liệu mới nhất: {error}</p>}
 
         <div className="booking-code">
@@ -89,6 +91,9 @@ function BookingResult({ bookingId, userId }) {
           }
         />
 
+        {api.refunds && (cancelled || booking.paymentStatus === 'succeeded') && (
+          <RefundReceipt bookingId={bookingId} revision={booking.status} />
+        )}
         {api.bookingBilling && (
           <section className="booking-billing" aria-label="Tổng kết chi phí booking">
             <button className="button button--outline" type="button" aria-expanded={showBilling}
@@ -96,7 +101,7 @@ function BookingResult({ bookingId, userId }) {
               {showBilling ? "Ẩn tổng kết chi phí" : "Xem tổng kết chi phí"}
             </button>
             {showBilling && <Suspense fallback={<LoadingState compact label="Đang mở tổng kết chi phí…" />}>
-              <BillingSummary bookingId={bookingId} revision={booking.paymentStatus} />
+              <BillingSummary bookingId={bookingId} revision={JSON.stringify([booking.paymentStatus, booking.status])} />
             </Suspense>}
           </section>
         )}
