@@ -2,12 +2,12 @@ import { ApiError } from "../errors";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function approvedImage(value, imageHosts) {
-  if (typeof value !== "string" || !value) return null;
+export function approvedImage(value, imageHosts) {
+  if (typeof value !== "string" || !value || /[\u0000-\u001f\u007f]/.test(value)) return null;
   try {
     const url = new URL(value);
     if (url.protocol === "https:" && !url.username && !url.password &&
-        !url.port && !url.search && !url.hash && imageHosts.has(url.hostname)) {
+        !url.port && !/[?#]/.test(url.href) && imageHosts.has(url.hostname)) {
       return url.href;
     }
   } catch {
@@ -20,7 +20,7 @@ function invalidResponse() {
   return new ApiError("Máy chủ trả về danh mục dịch vụ không hợp lệ.", { code: "INVALID_RESPONSE" });
 }
 
-function mapService(item, imageHosts) {
+export function mapService(item, imageHosts) {
   if (typeof item?.id !== "string" || !uuid.test(item.id) ||
       typeof item.name !== "string" || !item.name.trim() || [...item.name].length > 120 ||
       typeof item.description !== "string" || !item.description.trim() || [...item.description].length > 1000 ||

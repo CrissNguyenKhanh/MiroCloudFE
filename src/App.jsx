@@ -1,9 +1,11 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
 import AdminLayout from "./layouts/AdminLayout";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import ServiceCatalogPage from "./pages/ServiceCatalogPage";
+import { LoadingState } from "./components/common/States";
 import ServiceOrderPage from "./pages/ServiceOrderPage";
 import ServiceOrderResultPage from "./pages/ServiceOrderResultPage";
 import MyServiceOrdersPage from "./pages/MyServiceOrdersPage";
@@ -27,6 +29,8 @@ import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import { AdminRoute, ProtectedRoute } from "./routes/ProtectedRoute";
 
+const ServiceCatalogAdminPage = lazy(() => import("./pages/ServiceCatalogAdminPage"));
+
 export default function App() {
   return (
     <Routes>
@@ -34,6 +38,9 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="rooms" element={<SearchPage />} />
         <Route path="services" element={<ServiceCatalogPage />} />
+        <Route path="services/admin" element={<ProtectedRoute>
+          <Suspense fallback={<LoadingState label="Đang mở danh mục quản trị…" />}><ServiceCatalogAdminPage /></Suspense>
+        </ProtectedRoute>} />
         <Route path="services/:serviceId/order" element={<ProtectedRoute><ServiceOrderPage /></ProtectedRoute>} />
         <Route path="services/orders" element={<ProtectedRoute><MyServiceOrdersPage /></ProtectedRoute>} />
         <Route path="services/orders/:orderId" element={<ProtectedRoute><ServiceOrderResultPage /></ProtectedRoute>} />

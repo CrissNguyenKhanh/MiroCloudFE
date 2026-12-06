@@ -13,6 +13,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { useAuth } from "../../contexts/AuthContext";
 import { canManageOrders, canViewOwnOrders } from "../services/orderManagement";
+import { canAdministerCatalog } from "../services/catalogAdminAccess";
 import { useToast } from "../../contexts/ToastContext";
 import {
   createNotificationSocket,
@@ -30,6 +31,7 @@ const navItems = [
   { to: "/bookings", label: "Đơn của tôi", protected: true },
   { to: "/services/orders", label: "Đơn dịch vụ", protected: true, allowed: canViewOwnOrders },
   { to: "/services/manage", label: "Quản lý dịch vụ", protected: true, allowed: canManageOrders },
+  { to: "/services/admin", label: "Quản trị danh mục", protected: true, allowed: canAdministerCatalog },
   { to: "/notifications", label: "Thông báo", protected: true },
 ];
 

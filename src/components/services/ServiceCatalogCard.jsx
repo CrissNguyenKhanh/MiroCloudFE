@@ -3,7 +3,7 @@ import { ImageOff } from "lucide-react";
 import { formatCurrency } from "../../utils/date";
 import "../../pages/serviceCatalog.css";
 
-function ServiceImage({ url, name }) {
+export function ServiceImage({ url, name }) {
   const [broken, setBroken] = useState(false);
   return (
     <div className="room-card__image-link service-card__media">
