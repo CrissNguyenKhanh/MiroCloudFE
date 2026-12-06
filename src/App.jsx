@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
 import AdminLayout from "./layouts/AdminLayout";
@@ -21,6 +22,9 @@ import AdminOutboxPage from "./pages/admin/AdminOutboxPage";
 import OperationsLayout from "./layouts/OperationsLayout";
 import OperationsDashboardPage from "./pages/operations/OperationsDashboardPage";
 import OperationsRoomMapPage from "./pages/operations/OperationsRoomMapPage";
+import { LoadingState } from "./components/common/States";
+const OperationsCalendarPage = lazy(() => import("./pages/operations/OperationsCalendarPage"));
+const OperationsFrontDeskPage = lazy(() => import("./pages/operations/OperationsFrontDeskPage"));
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import { AdminRoute, OperationsRoute, ProtectedRoute } from "./routes/ProtectedRoute";
@@ -84,6 +88,8 @@ export default function App() {
         <Route index element={<OperationsDashboardPage />} />
         <Route path="housekeeping" element={<OperationsDashboardPage />} />
         <Route path="rooms" element={<OperationsRoomMapPage />} />
+        <Route path="calendar" element={<Suspense fallback={<LoadingState label="Đang tải lịch…" />}><OperationsCalendarPage /></Suspense>} />
+        <Route path="front-desk" element={<Suspense fallback={<LoadingState label="Đang tải danh sách…" />}><OperationsFrontDeskPage /></Suspense>} />
       </Route>
       <Route
         path="admin"

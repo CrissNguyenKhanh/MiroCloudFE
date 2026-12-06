@@ -22,5 +22,16 @@ export function createOperationsHttpApi(request) {
         method: 'PATCH', body: payload,
       }))
     },
+    async getOperationsCalendar(params = {}) {
+      return fromApi(await request('/api/v1/operations/calendar', { query: params }))
+    },
+    async getOperationsArrivals(params = {}) {
+      const result = await request('/api/v1/operations/arrivals', { query: params })
+      return Array.isArray(result) ? result.map(fromApi) : []
+    },
+    async getOperationsDepartures(params = {}) {
+      const result = await request('/api/v1/operations/departures', { query: params })
+      return Array.isArray(result) ? result.map(fromApi) : []
+    },
   }
 }

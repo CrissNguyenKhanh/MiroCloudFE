@@ -2,6 +2,7 @@ import { apiConfig, assertRealApiConfig } from './config'
 import { httpApi } from './http'
 import { mockApi, resetMockApi } from './mock/mockAdapter'
 import { getApiSession } from './session'
+import { addDays, todayISO } from '../utils/date'
 
 export const isMockMode = apiConfig.useMock
 
@@ -60,6 +61,41 @@ if (isMockMode) api.operations = {
     Object.assign(room, payload, { updatedAt: new Date().toISOString() })
     return structuredClone({ roomId: room.id, housekeepingStatus: room.housekeepingStatus,
       maintenanceStatus: room.maintenanceStatus, updatedAt: room.updatedAt })
+  },
+  async getOperationsCalendar(params = {}) {
+    const startDate = params.startDate ?? todayISO()
+    const endDate = params.endDate ?? addDays(startDate, 7)
+    const bookings = [
+      { bookingId: 'mock-booking-101', bookingCode: 'BK-DEMO-101', roomId: 'mock-room-101', checkInDate: addDays(startDate, 1), checkOutDate: addDays(startDate, 4), guests: 2, stayStatus: 'NOT_CHECKED_IN' },
+      { bookingId: 'mock-booking-102', bookingCode: 'BK-DEMO-102', roomId: 'mock-room-102', checkInDate: addDays(startDate, -1), checkOutDate: addDays(startDate, 2), guests: 1, stayStatus: 'CHECKED_IN' },
+      { bookingId: 'mock-booking-201', bookingCode: 'BK-DEMO-201', roomId: 'mock-room-201', checkInDate: addDays(startDate, 4), checkOutDate: addDays(startDate, 8), guests: 3, stayStatus: 'CHECKED_OUT' },
+    ]
+    const rooms = mockOperationRooms.filter((room) =>
+      (params.floor === undefined || room.floor === Number(params.floor)) &&
+      (!params.roomType || room.roomType === params.roomType))
+      .map((room) => ({ id: room.id, roomNumber: room.roomNumber, name: room.name, roomType: room.roomType, floor: room.floor, capacity: room.capacity,
+        bookings: bookings.filter((booking) => booking.roomId === room.id && booking.checkInDate < endDate && booking.checkOutDate > startDate) }))
+    return { startDate, endDate, floors: [1, 2, 3], roomTypes: ['deluxe', 'suite', 'family'], rooms: structuredClone(rooms) }
+  },
+  async getOperationsArrivals(params = {}) {
+    const date = params.date ?? todayISO()
+    const search = String(params.search ?? '').toLowerCase()
+    const rows = [
+      { bookingId: 'mock-booking-101', bookingCode: 'BK-DEMO-101', roomId: 'mock-room-101', roomNumber: '101', roomName: 'Deluxe Garden', floor: 1, checkInDate: date, checkOutDate: addDays(date, 2), guests: 2, stayId: null, stayStatus: null, housekeepingStatus: 'CLEAN', maintenanceStatus: 'NONE' },
+      { bookingId: 'mock-booking-102', bookingCode: 'BK-DEMO-102', roomId: 'mock-room-102', roomNumber: '102', roomName: 'Cloud Suite', floor: 1, checkInDate: date, checkOutDate: addDays(date, 3), guests: 1, stayId: 'mock-stay-102', stayStatus: 'CHECKED_IN', housekeepingStatus: 'DIRTY', maintenanceStatus: 'NEEDED' },
+    ].filter((row) => (!search || row.bookingCode.toLowerCase().includes(search) || row.roomNumber.toLowerCase().includes(search)) &&
+      (params.status === undefined || params.status === 'ALL' || (params.status === 'CHECKED_IN' ? row.stayStatus === 'CHECKED_IN' : row.stayStatus !== 'CHECKED_IN')))
+    return structuredClone(rows)
+  },
+  async getOperationsDepartures(params = {}) {
+    const date = params.date ?? todayISO()
+    const search = String(params.search ?? '').toLowerCase()
+    const rows = [
+      { stayId: 'mock-stay-201', bookingId: 'mock-booking-201', bookingCode: 'BK-DEMO-201', roomId: 'mock-room-201', roomNumber: '201', roomName: 'River View', floor: 2, checkInDate: addDays(date, -2), checkOutDate: date, checkedInAt: `${addDays(date, -2)}T14:00:00+07:00`, guests: 2, isOverdue: false },
+      { stayId: 'mock-stay-301', bookingId: 'mock-booking-301', bookingCode: 'BK-DEMO-301', roomId: 'mock-room-301', roomNumber: '301', roomName: 'Family Haven', floor: 3, checkInDate: addDays(date, -4), checkOutDate: addDays(date, -1), checkedInAt: `${addDays(date, -4)}T14:00:00+07:00`, guests: 4, isOverdue: true },
+    ].filter((row) => (!search || row.bookingCode.toLowerCase().includes(search) || row.roomNumber.toLowerCase().includes(search)) &&
+      (params.overdueOnly !== true || row.isOverdue))
+    return structuredClone(rows)
   },
 }
 
