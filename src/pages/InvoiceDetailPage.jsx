@@ -65,7 +65,8 @@ function InvoiceSheet({ document, related, reconciliation, base, staff }) {
       <div><dt>{adjustment ? "Ngày hoàn tiền" : "Ngày thanh toán"}</dt><dd>{invoiceTime(document.transactionAt)}</dd></div>
       <div><dt>Lịch ở lúc lập bản gốc</dt><dd>{formatDateVN(document.checkInDate)} – {formatDateVN(document.checkOutDate)}</dd></div>
       <div><dt>Trạng thái giao dịch</dt><dd>{adjustment ? "Đã hoàn tiền MOCK" : "Thanh toán MOCK đã thành công"}</dd></div>
-      {related && <div><dt>{documentLabel(related.documentType)} liên quan</dt><dd>
+      {adjustment && <div><dt>Mã giao dịch hoàn</dt><dd>{document.refundId}</dd></div>}
+      {related && <div className={adjustment ? undefined : "invoice-screen-only"}><dt>{documentLabel(related.documentType)} liên quan</dt><dd>
         <span className="invoice-print-only">{related.invoiceNumber}</span>
         <Link className="text-link invoice-screen-only" to={`${base}/${related.id}`}>{related.invoiceNumber}</Link>
       </dd></div>}
@@ -76,7 +77,7 @@ function InvoiceSheet({ document, related, reconciliation, base, staff }) {
         <td>{invoiceMoney(document.amount)}</td></tr></tbody>
       <tfoot><tr><th scope="row">Giá trị chứng từ</th><td>{invoiceMoney(document.amount)}</td></tr></tfoot>
     </table>
-    {refunded && <section className="invoice-reconciliation" aria-label="Đối chiếu hiện tại">
+    {refunded && <section className="invoice-reconciliation invoice-screen-only" aria-label="Đối chiếu hiện tại">
       <h2>Đối chiếu hiện tại</h2>
       <dl className="invoice-facts">
         <div><dt>Đã thu ban đầu</dt><dd>{invoiceMoney(reconciliation.originalAmount)}</dd></div>
