@@ -94,6 +94,14 @@
   text-align: right;
 }
 
+.invoice-amounts td {
+  width: 1%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: clamp(.85rem, 4vw, 1rem);
+  font-variant-numeric: tabular-nums;
+}
+
 .invoice-amounts tfoot {
   font-weight: 700;
 }
