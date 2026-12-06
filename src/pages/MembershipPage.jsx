@@ -84,7 +84,7 @@ function OwnMembership({ allowEnrollment }) {
     {member ? <MemberCard member={member} /> : <p>Bạn chưa tham gia chương trình thành viên CloudStay.</p>}
     {allowEnrollment && <button className="button button--navy" type="button"
       onClick={() => setConfirmation(action)}>{actions[action].label}</button>}
-    {member && api.loyalty && <LoyaltyPanel />}
+    {member && api.loyalty && <LoyaltyPanel membershipVersion={member.version} />}
     {confirmation && <ConfirmMembership action={confirmation} busy={saving}
       close={() => setConfirmation(null)} confirm={confirm} />}
   </>;

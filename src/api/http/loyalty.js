@@ -1,5 +1,6 @@
 import { ApiError } from "../errors";
 import { encodeId, fromApi } from "./mapping";
+import { readTier } from "./tier";
 
 const decimal = (value) => typeof value === "string" && /^(0|[1-9][0-9]*)$/.test(value);
 const date = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -22,7 +23,8 @@ function unwrap(input, query) {
         || !decimal(pointsDelta) || pointsDelta === "0" || !date(createdAt)) throw invalid();
     return { id, transactionType, pointsDelta, createdAt };
   });
-  return { balance, totalEarned, policy, transactions:history, meta };
+  const summary = { balance, totalEarned, policy, transactions:history, meta };
+  return query.include_tier === "true" ? { ...summary, tier:readTier(data.tier) } : summary;
 }
 
 export function createLoyaltyHttpApi(request) {
