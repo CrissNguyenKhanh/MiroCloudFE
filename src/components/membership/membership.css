@@ -1,0 +1,56 @@
+.membership-page {
+  max-width: 67rem;
+}
+
+.membership-page h1 {
+  margin-block: 0 1rem;
+}
+
+.membership-card {
+  max-width: 38rem;
+  min-width: 0;
+  padding: clamp(1.15rem, 4vw, 2rem);
+  margin-block: 1rem;
+  border-radius: 1.25rem;
+  background: var(--navy, #172b43);
+  color: white;
+}
+
+.membership-card h2 {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-block: 0 1.25rem;
+  color: inherit;
+}
+
+.membership-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.membership-card dl > div:first-child {
+  grid-column: 1 / -1;
+}
+
+.membership-card dd {
+  margin: .2rem 0 0;
+  font-weight: 600;
+}
+
+.membership-code {
+  overflow-wrap: anywhere;
+}
+
+.membership-staff-table td:first-child {
+  max-width: 19rem;
+}
+
+.membership-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}

@@ -12,6 +12,7 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { useAuth } from "../../contexts/AuthContext";
+import { canManageMembership, canReadMembership } from "../membership/access";
 import { canManageOrders, canViewOwnOrders } from "../services/orderManagement";
 import { canAdministerCatalog } from "../services/catalogAdminAccess";
 import { useToast } from "../../contexts/ToastContext";
@@ -213,6 +214,12 @@ export default function Header() {
                   <NavLink to="/reviews" onClick={closeMenus}>
                     <Star size={17} /> Đánh giá của tôi
                   </NavLink>
+                  {api.membership && canReadMembership(user.role) && (
+                    <NavLink to="/membership" onClick={closeMenus}>Thành viên</NavLink>
+                  )}
+                  {api.membership && canManageMembership(user.role) && (
+                    <NavLink to="/membership/manage" onClick={closeMenus}>Quản lý thành viên</NavLink>
+                  )}
                   {isAdmin && (
                     <NavLink to="/admin" onClick={closeMenus}>
                       <ShieldCheck size={17} /> Quản trị

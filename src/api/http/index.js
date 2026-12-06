@@ -3,6 +3,7 @@ import { apiConfig } from "../config";
 import { createBookingBillingHttpApi } from "./bookingBilling";
 import { createBookingsHttpApi } from "./bookings";
 import { createIdentityHttpApi } from "./identity";
+import { createMembershipHttpApi } from "./membership";
 import { createMediaHttpApi } from "./media";
 import { createNotificationsHttpApi } from "./notifications";
 import { createPaymentsHttpApi } from "./payments";
@@ -36,6 +37,7 @@ export function createHttpApi(config = apiConfig) {
     bookings: createBookingsHttpApi(bookingRequest),
     bookingBilling: createBookingBillingHttpApi(bookingRequest),
     payments: createPaymentsHttpApi(bookingRequest),
+    membership: createMembershipHttpApi(bookingRequest),
     media: createMediaHttpApi(bookingRequest),
     reviews: createReviewsHttpApi(bookingRequest),
     notifications: createNotificationsHttpApi(notificationRequest),
