@@ -33,15 +33,16 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
   return async function request(path, options = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
-    const requestSession = getApiSession();
-    const token = requestSession.accessToken;
+    const requestSession = options.anonymous ? null : getApiSession();
+    const token = requestSession?.accessToken;
     const headers = new Headers(options.headers);
     const isFormData =
       typeof FormData !== "undefined" && options.body instanceof FormData;
     headers.set("Accept", "application/json");
     if (options.body !== undefined && !isFormData)
       headers.set("Content-Type", "application/json");
-    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (options.anonymous) headers.delete("Authorization");
+    else if (token) headers.set("Authorization", `Bearer ${token}`);
 
     try {
       const response = await fetch(buildUrl(baseUrl, path, options.query), {
@@ -58,7 +59,7 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
 
       const contentType = response.headers.get("content-type") ?? "";
       let payload = null;
-      if (response.status === 401 && getApiSession() === requestSession) announceUnauthorized();
+      if (response.status === 401 && requestSession && getApiSession() === requestSession) announceUnauthorized();
 
       if (response.status !== 204) {
         if (!contentType.toLowerCase().includes("json")) {

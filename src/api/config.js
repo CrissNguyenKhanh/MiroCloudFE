@@ -8,6 +8,8 @@ export const apiConfig = {
   bookingBaseUrl: raw.VITE_BOOKING_API_URL?.replace(/\/$/, "") ?? "",
   notificationBaseUrl: raw.VITE_NOTIFICATION_API_URL?.replace(/\/$/, "") ?? "",
   timeoutMs: Number(raw.VITE_API_TIMEOUT_MS) || 10_000,
+  catalogImageHosts: (raw.VITE_SERVICE_CATALOG_IMAGE_HOSTS ?? "").split(",")
+    .map((host) => host.trim().toLowerCase()).filter(Boolean),
 };
 
 export function assertRealApiConfig() {

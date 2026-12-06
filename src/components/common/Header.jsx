@@ -25,6 +25,7 @@ const NOTIFICATION_POLL_INTERVAL_MS = 60_000;
 const navItems = [
   { to: "/", label: "Trang chủ", end: true },
   { to: "/rooms", label: "Phòng" },
+  { to: "/services", label: "Dịch vụ" },
   { to: "/bookings", label: "Đơn của tôi", protected: true },
   { to: "/notifications", label: "Thông báo", protected: true },
 ];

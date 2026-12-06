@@ -3,6 +3,7 @@ import MainLayout from "./layouts/MainLayout";
 import AdminLayout from "./layouts/AdminLayout";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
+import ServiceCatalogPage from "./pages/ServiceCatalogPage";
 import RoomDetailPage from "./pages/RoomDetailPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -28,6 +29,7 @@ export default function App() {
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
         <Route path="rooms" element={<SearchPage />} />
+        <Route path="services" element={<ServiceCatalogPage />} />
         <Route path="rooms/:roomId" element={<RoomDetailPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />

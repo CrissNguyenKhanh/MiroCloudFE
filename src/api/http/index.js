@@ -7,6 +7,7 @@ import { createNotificationsHttpApi } from "./notifications";
 import { createPaymentsHttpApi } from "./payments";
 import { createReviewsHttpApi } from "./reviews";
 import { createRoomsHttpApi } from "./rooms";
+import { createServiceCatalogHttpApi } from "./serviceCatalog";
 
 export function createHttpApi(config = apiConfig) {
   const timeoutMs = config.timeoutMs ?? apiConfig.timeoutMs;
@@ -26,6 +27,7 @@ export function createHttpApi(config = apiConfig) {
   return {
     identity: createIdentityHttpApi(identityRequest),
     rooms: createRoomsHttpApi(bookingRequest),
+    serviceCatalog: createServiceCatalogHttpApi(bookingRequest, config.catalogImageHosts),
     bookings: createBookingsHttpApi(bookingRequest),
     payments: createPaymentsHttpApi(bookingRequest),
     media: createMediaHttpApi(bookingRequest),

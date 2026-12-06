@@ -254,3 +254,7 @@ Không chạy migration/seed hoặc thao tác ghi trên Neon dùng chung để �
 - Không có API doanh thu/thống kê toàn hệ thống; dashboard không bịa số liệu.
 - Notification mark-all vẫn gọi từng item; outbox retry cần admin kích hoạt.
 - Render hiện allow CORS/WebSocket origin `https://cloudstay-docker-fe.pages.dev`, không khớp frontend tham chiếu `https://mirocloudfe.pages.dev`; cần sửa cấu hình deployment trước khi Real API chạy được trong browser.
+
+## H12 Service Catalog (nhánh phát triển)
+
+Trang công khai `/services` gọi `GET /api/v1/services` qua Booking origin trong real mode và nhận `{ "data": [...] }`. Catalog mock/offline hiển thị lỗi tải. Cấu hình `VITE_SERVICE_CATALOG_IMAGE_HOSTS` bằng tên host ảnh HTTPS công khai đã được owner duyệt, phân tách bằng dấu phẩy. Cấu hình rỗng hoặc URL ngoài danh sách dùng placeholder. H12 cần bằng chứng PostgreSQL và browser real mode trước nghiệm thu.
