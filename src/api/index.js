@@ -137,7 +137,7 @@ if (isMockMode) api.operations = {
       }, 0); acc[key].usedNights += bookingNights; return acc
     }, {}))
     return { startDate, endDate, activeRooms: rooms.length, occupiedRooms: occupied.size,
-      vacantRooms: Math.max(0, rooms.length - occupied.size - maintenance.size), maintenanceRooms: maintenance.size,
+      vacantRooms: rooms.filter((room) => !occupied.has(room.id) && !maintenance.has(room.id)).length, maintenanceRooms: maintenance.size,
       totalUsedNights: usedNights, occupancyRate: rooms.length ? Number((usedNights * 100 / (rooms.length * days)).toFixed(2)) : 0,
       byFloor: group('floor'), byRoomType: group('roomType') }
   },

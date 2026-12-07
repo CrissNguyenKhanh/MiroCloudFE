@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api, getErrorMessage } from '../../api'
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States'
@@ -12,10 +12,12 @@ export default function OperationsAnalyticsPage() {
   const role = String(useAuth().user?.role ?? '').toUpperCase()
   const [startDate, setStartDate] = useState(addDays(todayISO(), -29)); const [endDate, setEndDate] = useState(addDays(todayISO(), 1))
   const [data, setData] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [selected, setSelected] = useState(null)
+  const requestIdRef = useRef(0); const currentIntervalRef = useRef('')
+  currentIntervalRef.current = JSON.stringify({ startDate, endDate })
   const dialogRef = useDialogAccessibility({ open: Boolean(selected), onClose: () => setSelected(null) })
-  const load = useCallback(async () => { setLoading(true); setError(''); try { setData(await api.operations.getRoomUsageAnalytics({ startDate, endDate })) }
-    catch (reason) { setError(getErrorMessage(reason, 'Could not load room usage analytics.')) } finally { setLoading(false) } }, [startDate, endDate])
-  useEffect(() => { load() }, [load])
+  const load = useCallback(async () => { const requestId = ++requestIdRef.current; const intervalKey = JSON.stringify({ startDate, endDate }); setLoading(true); setError(''); try { const result = await api.operations.getRoomUsageAnalytics({ startDate, endDate }); if (requestId !== requestIdRef.current || intervalKey !== currentIntervalRef.current) return; setData(result) }
+    catch (reason) { if (requestId === requestIdRef.current && intervalKey === currentIntervalRef.current) setError(getErrorMessage(reason, 'Không thể tải thống kê sử dụng phòng.')) } finally { if (requestId === requestIdRef.current && intervalKey === currentIntervalRef.current) setLoading(false) } }, [startDate, endDate])
+  useEffect(() => { load(); return () => { requestIdRef.current += 1 } }, [load])
   if (!roles.includes(role)) return <Navigate to="/forbidden" replace />
   return <div className="admin-page operations-analytics"><div className="admin-page__header"><div><span className="eyebrow">HOTEL OPERATIONS</span><h1>Thống kê sử dụng phòng</h1><p>Số liệu đặt phòng thực tế trong khoảng thời gian đã chọn.</p></div></div>
     <section className="operations-front-desk__filters"><label>Từ ngày<input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label><label>Đến ngày (không bao gồm)<input type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} /></label></section>

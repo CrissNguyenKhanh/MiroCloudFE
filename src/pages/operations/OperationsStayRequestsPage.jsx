@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api, getErrorMessage } from '../../api'
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States'
@@ -15,12 +15,26 @@ export default function OperationsStayRequestsPage() {
   const { showToast } = useToast()
   const [rows, setRows] = useState([]); const [status, setStatus] = useState(''); const [category, setCategory] = useState('')
   const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [selected, setSelected] = useState(null)
+  const requestIdRef = useRef(0); const currentFilterRef = useRef(''); const loadRef = useRef(null)
+  currentFilterRef.current = JSON.stringify({ status, category })
   const dialogRef = useDialogAccessibility({ open: Boolean(selected), onClose: () => setSelected(null) })
-  const load = useCallback(async () => { setLoading(true); setError(''); try { setRows(await api.operations.getStayRequests({ ...(status ? { status } : {}), ...(category ? { category } : {}) })) }
-    catch (reason) { setError(getErrorMessage(reason, 'Could not load stay requests.')) } finally { setLoading(false) } }, [status, category])
-  useEffect(() => { load() }, [load])
+  const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current; const filterKey = JSON.stringify({ status, category })
+    setLoading(true); setError('')
+    try {
+      const result = await api.operations.getStayRequests({ ...(status ? { status } : {}), ...(category ? { category } : {}) })
+      if (requestId !== requestIdRef.current || filterKey !== currentFilterRef.current) return
+      setRows(result)
+    } catch (reason) {
+      if (requestId === requestIdRef.current && filterKey === currentFilterRef.current) setError(getErrorMessage(reason, 'Không thể tải yêu cầu lưu trú.'))
+    } finally {
+      if (requestId === requestIdRef.current && filterKey === currentFilterRef.current) setLoading(false)
+    }
+  }, [status, category])
+  loadRef.current = load
+  useEffect(() => { load(); return () => { requestIdRef.current += 1 } }, [load])
   const updateStatus = async (row, next) => {
-    try { await api.operations.updateStayRequestStatus(row.id, { status: next }); showToast('Stay request updated.'); await load() }
+    try { await api.operations.updateStayRequestStatus(row.id, { status: next }); showToast('Đã cập nhật yêu cầu lưu trú.'); await loadRef.current?.() }
     catch (reason) { showToast(getErrorMessage(reason), 'error') }
   }
   if (!roles.includes(role)) return <Navigate to="/forbidden" replace />

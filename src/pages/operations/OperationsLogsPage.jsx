@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api, getErrorMessage } from '../../api'
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States'
@@ -13,12 +13,16 @@ export default function OperationsLogsPage() {
   const [filters, setFilters] = useState({ action: '', entityType: '', startDate: '', endDate: ''})
   const [page, setPage] = useState(1); const [rows, setRows] = useState([]); const [meta, setMeta] = useState(null)
   const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [selected, setSelected] = useState(null)
+  const requestIdRef = useRef(0); const currentViewRef = useRef(''); const loadRef = useRef(null)
+  currentViewRef.current = JSON.stringify({ filters, page })
   const dialogRef = useDialogAccessibility({ open: Boolean(selected), onClose: () => setSelected(null) })
-  const load = useCallback(async () => { setLoading(true); setError(''); try {
+  const load = useCallback(async () => { const requestId = ++requestIdRef.current; const viewKey = JSON.stringify({ filters, page }); setLoading(true); setError(''); try {
     const result = await api.operations.getOperationLogs({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page, limit: PAGE_SIZE })
+    if (requestId !== requestIdRef.current || viewKey !== currentViewRef.current) return
     setRows(result.data ?? []); setMeta(result.meta ?? null)
-  } catch (reason) { setError(getErrorMessage(reason, 'Could not load operation logs.')) } finally { setLoading(false) } }, [filters, page])
-  useEffect(() => { load() }, [load])
+  } catch (reason) { if (requestId === requestIdRef.current && viewKey === currentViewRef.current) setError(getErrorMessage(reason, 'Không thể tải nhật ký vận hành.')) } finally { if (requestId === requestIdRef.current && viewKey === currentViewRef.current) setLoading(false) } }, [filters, page])
+  loadRef.current = load
+  useEffect(() => { load(); return () => { requestIdRef.current += 1 } }, [load])
   const updateFilter = (key, value) => { setPage(1); setFilters((current) => ({ ...current, [key]: value })) }
   if (!roles.includes(role)) return <Navigate to="/forbidden" replace />
   const totalPages = Math.max(1, Math.ceil((meta?.total ?? 0) / PAGE_SIZE))

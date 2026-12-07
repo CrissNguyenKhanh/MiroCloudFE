@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api, getErrorMessage } from '../../api'
 import { ErrorState, LoadingState, EmptyState } from '../../components/common/States'
@@ -20,14 +20,24 @@ export default function OperationsMaintenancePage() {
   const [loading, setLoading] = useState(true); const [error, setError] = useState('')
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ roomId: '', title: '', description: '', priority: 'NORMAL', blockStartDate: '', blockEndDate: '' })
+  const requestIdRef = useRef(0); const currentFilterRef = useRef(''); const loadRef = useRef(null)
+  currentFilterRef.current = JSON.stringify({ status, priority })
   const dialogRef = useDialogAccessibility({ open, onClose: () => setOpen(false), closeDisabled: busy })
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current; const filterKey = JSON.stringify({ status, priority })
     setLoading(true); setError('')
-    try { setRows(await api.operations.getMaintenanceRequests({ ...(status ? { status } : {}), ...(priority ? { priority } : {}) })) }
-    catch (reason) { setError(getErrorMessage(reason, 'Could not load maintenance requests.')) }
-    finally { setLoading(false) }
+    try {
+      const result = await api.operations.getMaintenanceRequests({ ...(status ? { status } : {}), ...(priority ? { priority } : {}) })
+      if (requestId !== requestIdRef.current || filterKey !== currentFilterRef.current) return
+      setRows(result)
+    } catch (reason) {
+      if (requestId === requestIdRef.current && filterKey === currentFilterRef.current) setError(getErrorMessage(reason, 'Không thể tải yêu cầu bảo trì.'))
+    } finally {
+      if (requestId === requestIdRef.current && filterKey === currentFilterRef.current) setLoading(false)
+    }
   }, [status, priority])
-  useEffect(() => { load() }, [load])
+  loadRef.current = load
+  useEffect(() => { load(); return () => { requestIdRef.current += 1 } }, [load])
   const openForm = async () => {
     setOpen(true)
     try { const result = await api.operations.getOperationRooms(); setRooms((result.rooms ?? []).filter((room) => room.status === 'ACTIVE')) }
@@ -40,12 +50,12 @@ export default function OperationsMaintenancePage() {
         ...(managers.includes(role) && form.blockStartDate ? { blockStartDate: form.blockStartDate } : {}),
         ...(managers.includes(role) && form.blockEndDate ? { blockEndDate: form.blockEndDate } : {}) })
       setOpen(false); setForm({ roomId: '', title: '', description: '', priority: 'NORMAL', blockStartDate: '', blockEndDate: '' })
-      showToast('Maintenance request created.'); await load()
+      showToast('Đã tạo yêu cầu bảo trì.'); await loadRef.current?.()
     } catch (reason) { showToast(getErrorMessage(reason, 'Could not create maintenance request.'), 'error') }
     finally { setBusy(false) }
   }
   const updateStatus = async (row, nextStatus) => {
-    try { await api.operations.updateMaintenanceRequestStatus(row.id, { status: nextStatus }); showToast('Maintenance status updated.'); await load() }
+    try { await api.operations.updateMaintenanceRequestStatus(row.id, { status: nextStatus }); showToast('Đã cập nhật trạng thái bảo trì.'); await loadRef.current?.() }
     catch (reason) { showToast(getErrorMessage(reason), 'error') }
   }
   if (!roles.includes(role)) return <Navigate to="/forbidden" replace />
