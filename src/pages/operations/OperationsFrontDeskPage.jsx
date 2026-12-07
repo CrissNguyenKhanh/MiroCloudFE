@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { api, getErrorMessage } from '../../api'
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States'
 import { useAuth } from '../../contexts/AuthContext'
+import useDialogAccessibility from '../../hooks/useDialogAccessibility'
 import { formatDateVN, todayISO } from '../../utils/date'
 
 const frontDeskRoles = ['RECEPTIONIST', 'MANAGER', 'ADMIN']
@@ -19,6 +20,7 @@ export default function OperationsFrontDeskPage() {
   const [selected, setSelected] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const dialogRef = useDialogAccessibility({ open: Boolean(selected), onClose: () => setSelected(null) })
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
@@ -58,6 +60,6 @@ export default function OperationsFrontDeskPage() {
         <td><button type="button" className="button button--small button--outline" onClick={() => setSelected({ ...row, detailType: tab })}>Xem chi tiết</button></td>
       </tr>)}
     </tbody></table></div>}
-    {selected && <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}><section className="operations-detail" role="dialog" aria-modal="true" aria-labelledby="front-desk-detail-title"><button className="operations-detail__close" type="button" onClick={() => setSelected(null)} aria-label="Đóng chi tiết">×</button><span className="eyebrow">{selected.detailType === 'arrivals' ? 'CHI TIẾT BOOKING' : 'CHI TIẾT KỲ LƯU TRÚ'}</span><h2 id="front-desk-detail-title">{selected.bookingCode}</h2><dl><dt>Phòng</dt><dd>{selected.roomNumber} · {selected.roomName} · Tầng {selected.floor ?? '—'}</dd><dt>Nhận phòng</dt><dd>{formatDateVN(selected.checkInDate)}</dd><dt>Trả phòng</dt><dd>{formatDateVN(selected.checkOutDate)}</dd><dt>Số khách</dt><dd>{selected.guests}</dd>{selected.detailType === 'arrivals' ? <><dt>Trạng thái check-in</dt><dd>{selected.stayStatus === 'CHECKED_IN' ? 'Đã check-in' : 'Chờ check-in'}</dd><dt>Vệ sinh</dt><dd>{selected.housekeepingStatus}</dd><dt>Bảo trì</dt><dd>{selected.maintenanceStatus}</dd></> : <><dt>Check-in lúc</dt><dd>{selected.checkedInAt ? new Date(selected.checkedInAt).toLocaleString() : '—'}</dd><dt>Trạng thái</dt><dd>{selected.isOverdue ? 'Quá hạn' : 'Đến hạn hôm nay'}</dd></>}</dl></section></div>}
+    {selected && <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}><section ref={dialogRef} tabIndex={-1} className="operations-detail" role="dialog" aria-modal="true" aria-labelledby="front-desk-detail-title"><button className="operations-detail__close" type="button" onClick={() => setSelected(null)} aria-label="Đóng chi tiết">×</button><span className="eyebrow">{selected.detailType === 'arrivals' ? 'CHI TIẾT BOOKING' : 'CHI TIẾT KỲ LƯU TRÚ'}</span><h2 id="front-desk-detail-title">{selected.bookingCode}</h2><dl><dt>Phòng</dt><dd>{selected.roomNumber} · {selected.roomName} · Tầng {selected.floor ?? '—'}</dd><dt>Nhận phòng</dt><dd>{formatDateVN(selected.checkInDate)}</dd><dt>Trả phòng</dt><dd>{formatDateVN(selected.checkOutDate)}</dd><dt>Số khách</dt><dd>{selected.guests}</dd>{selected.detailType === 'arrivals' ? <><dt>Trạng thái check-in</dt><dd>{selected.stayStatus === 'CHECKED_IN' ? 'Đã check-in' : 'Chờ check-in'}</dd><dt>Vệ sinh</dt><dd>{selected.housekeepingStatus}</dd><dt>Bảo trì</dt><dd>{selected.maintenanceStatus}</dd></> : <><dt>Check-in lúc</dt><dd>{selected.checkedInAt ? new Date(selected.checkedInAt).toLocaleString() : '—'}</dd><dt>Trạng thái</dt><dd>{selected.isOverdue ? 'Quá hạn' : 'Đến hạn hôm nay'}</dd></>}</dl></section></div>}
   </div>
 }
