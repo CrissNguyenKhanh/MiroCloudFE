@@ -13,10 +13,10 @@ export default function PriceSummary({ room, checkIn, checkOut, quote }) {
         <span>Trả phòng</span>
         <strong>{formatDateVN(checkOut)}</strong>
       </div>
-      <div>
+      {!quote && <div>
         <span>{formatCurrency(pricing.nightlyRate)} × {pricing.nights} đêm</span>
         <strong>{formatCurrency(pricing.total)}</strong>
-      </div>
+      </div>}
       {quote && <>
         <div><span>Giá phòng ban đầu</span><strong data-pricing="original">{formatCurrency(Number(quote.pricing.originalAmount))}</strong></div>
         <div><span>Khoản giảm</span><strong data-pricing="discount">{formatCurrency(Number(quote.pricing.discountAmount))}</strong></div>
