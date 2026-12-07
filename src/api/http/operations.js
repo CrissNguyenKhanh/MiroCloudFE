@@ -2,6 +2,13 @@ import { fromApi, toApi } from './mapping'
 
 export function createOperationsHttpApi(request) {
   return {
+    async createWalkInBooking(payload = {}, { idempotencyKey } = {}) {
+      return fromApi(await request('/api/v1/operations/walk-in-bookings', { method: 'POST',
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined, body: payload }))
+    },
+    async transferStayRoom(stayId, payload = {}) {
+      return fromApi(await request(`/api/v1/operations/stays/${encodeURIComponent(stayId)}/transfer`, { method: 'POST', body: payload }))
+    },
     async getReceptionOverview(params = {}) {
       return fromApi(await request('/api/v1/operations/reception/overview', { query: params }))
     },

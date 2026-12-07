@@ -31,7 +31,7 @@ const mockStayRecords = [
   { id: 'mock-stay-201', bookingId: 'mock-booking-201', roomId: 'mock-room-201', status: 'CHECKED_IN', checkedInAt: new Date().toISOString(), checkedOutAt: null, notes: '' },
   { id: 'mock-stay-301', bookingId: 'mock-booking-301', roomId: 'mock-room-301', status: 'CHECKED_IN', checkedInAt: new Date().toISOString(), checkedOutAt: null, notes: '' },
 ]
-const initialMockOperationsState = structuredClone({ tasks: mockOperationsTasks, rooms: mockOperationRooms, stays: mockStayRecords })
+const initialMockOperationsState = structuredClone({ tasks: mockOperationsTasks, rooms: mockOperationRooms, stays: mockStayRecords, bookings: mockStayBookings })
 const mockStayListingRow = (stay) => {
   const booking = mockStayBookings.find((item) => item.bookingId === stay.bookingId)
   const room = mockOperationRooms.find((item) => item.id === stay.roomId)
@@ -43,6 +43,42 @@ const mockStayListingRow = (stay) => {
     totalPrice: booking.totalPrice }
 }
 if (isMockMode) api.operations = {
+  async createWalkInBooking(payload = {}) {
+    const room = mockOperationRooms.find((item) => item.id === payload.roomId && item.status === 'ACTIVE')
+    if (!room) throw new Error('Không tìm thấy phòng đang hoạt động.')
+    if (Number(payload.guests) > room.capacity) throw new Error('Số khách vượt quá sức chứa của phòng.')
+    const nights = Math.round((new Date(`${payload.checkOutDate}T00:00:00Z`) - new Date(`${payload.checkInDate}T00:00:00Z`)) / 86400000)
+    if (nights < 1) throw new Error('Ngày trả phòng phải sau ngày nhận phòng.')
+    if (mockStayBookings.some((item) => item.roomId === room.id && item.checkInDate < payload.checkOutDate && payload.checkInDate < item.checkOutDate)) throw new Error('Phòng đã được đặt trong khoảng thời gian này.')
+    if (payload.checkInNow && (payload.checkInDate !== todayISO() || room.maintenanceStatus === 'IN_PROGRESS' || !['CLEAN', 'INSPECTED'].includes(room.housekeepingStatus))) throw new Error('Phòng chưa sẵn sàng để check-in ngay.')
+    const booking = { bookingId: `mock-booking-${Date.now()}`, bookingCode: `BK-WALKIN-${Date.now()}`, roomId: room.id,
+      roomNumber: room.roomNumber, roomName: room.name, floor: room.floor, checkInDate: payload.checkInDate,
+      checkOutDate: payload.checkOutDate, guests: Number(payload.guests), totalPrice: (room.pricePerNight ?? 1200000) * nights }
+    mockStayBookings.push(booking)
+    let stay = null
+    if (payload.checkInNow) {
+      stay = { id: `mock-stay-${Date.now()}`, bookingId: booking.bookingId, roomId: room.id, status: 'CHECKED_IN',
+        checkedInAt: new Date().toISOString(), checkedOutAt: null, notes: payload.notes ?? '' }
+      mockStayRecords.push(stay); room.occupancyStatus = 'OCCUPIED'
+    }
+    return structuredClone({ booking, stay, replayed: false })
+  },
+  async transferStayRoom(stayId, payload = {}) {
+    const stay = mockStayRecords.find((item) => item.id === stayId)
+    if (!stay || stay.status !== 'CHECKED_IN') throw new Error('Không tìm thấy kỳ lưu trú đang hoạt động.')
+    if (stay.roomId === payload.targetRoomId) throw new Error('Phòng đích phải khác phòng hiện tại.')
+    const booking = mockStayBookings.find((item) => item.bookingId === stay.bookingId)
+    const oldRoom = mockOperationRooms.find((item) => item.id === stay.roomId)
+    const target = mockOperationRooms.find((item) => item.id === payload.targetRoomId && item.status === 'ACTIVE')
+    if (!target || target.capacity < booking.guests || target.maintenanceStatus === 'IN_PROGRESS' || !['CLEAN', 'INSPECTED'].includes(target.housekeepingStatus)) throw new Error('Phòng đích không sẵn sàng.')
+    if (mockStayBookings.some((item) => item.roomId === target.id && item.bookingId !== booking.bookingId && item.checkInDate < booking.checkOutDate && booking.checkInDate < item.checkOutDate)) throw new Error('Phòng đích đã được đặt trong khoảng thời gian này.')
+    const oldRoomId = stay.roomId; stay.roomId = target.id; stay.notes = [stay.notes, `Chuyển phòng: ${payload.reason}`].filter(Boolean).join('\n'); booking.roomId = target.id
+    oldRoom.housekeepingStatus = 'DIRTY'; oldRoom.occupancyStatus = 'VACANT'; target.occupancyStatus = 'OCCUPIED'
+    const housekeepingTask = { id: `mock-task-${Date.now()}`, roomId: oldRoom.id, roomNumber: oldRoom.roomNumber,
+      roomName: oldRoom.name, stayId: stay.id, taskType: 'CHECKOUT_CLEAN', priority: 'HIGH', status: 'PENDING', createdBy: getApiSession().user?.id }
+    mockOperationsTasks.push(housekeepingTask)
+    return structuredClone({ stay, oldRoomId, targetRoomId: target.id, housekeepingTask })
+  },
   async getReceptionOverview(params = {}) {
     const date = params.date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
     return { date, arrivalsToday: [], departuresToday: [], pendingBookings: [], inHouseCount: 0,
@@ -202,6 +238,7 @@ export function resetMockDemo() {
   mockOperationsTasks.splice(0, mockOperationsTasks.length, ...structuredClone(initialMockOperationsState.tasks))
   mockOperationRooms.splice(0, mockOperationRooms.length, ...structuredClone(initialMockOperationsState.rooms))
   mockStayRecords.splice(0, mockStayRecords.length, ...structuredClone(initialMockOperationsState.stays))
+  mockStayBookings.splice(0, mockStayBookings.length, ...structuredClone(initialMockOperationsState.bookings))
   return resetMockApi()
 }
 

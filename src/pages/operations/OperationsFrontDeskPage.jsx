@@ -26,8 +26,12 @@ export default function OperationsFrontDeskPage() {
   const [checkOutTarget, setCheckOutTarget] = useState(null)
   const [checkOutBusy, setCheckOutBusy] = useState(false)
   const [checkoutNotice, setCheckoutNotice] = useState('')
+  const [walkInOpen, setWalkInOpen] = useState(false)
+  const [walkInRooms, setWalkInRooms] = useState([])
+  const [walkInBusy, setWalkInBusy] = useState(false)
+  const [walkInForm, setWalkInForm] = useState({ roomId: '', checkInDate: todayISO(), checkOutDate: '', guests: 1, notes: '', checkInNow: false })
   const { showToast } = useToast()
-  const dialogRef = useDialogAccessibility({ open: Boolean(selected || checkOutTarget), onClose: () => { setSelected(null); setCheckOutTarget(null) }, closeDisabled: checkOutBusy })
+  const dialogRef = useDialogAccessibility({ open: Boolean(selected || checkOutTarget || walkInOpen), onClose: () => { setSelected(null); setCheckOutTarget(null); setWalkInOpen(false) }, closeDisabled: checkOutBusy || walkInBusy })
   const requestIdRef = useRef(0)
   const currentViewRef = useRef(null)
   const currentViewKeyRef = useRef('')
@@ -90,9 +94,27 @@ export default function OperationsFrontDeskPage() {
     finally { setCheckOutBusy(false) }
   }
 
+  const openWalkIn = async () => {
+    setWalkInOpen(true)
+    try {
+      const result = await api.operations.getOperationRooms()
+      setWalkInRooms((result.rooms ?? []).filter((room) => room.status === 'ACTIVE'))
+    } catch (reason) { showToast(getErrorMessage(reason, 'Không tải được danh sách phòng.'), 'error') }
+  }
+  const submitWalkIn = async (event) => {
+    event.preventDefault(); setWalkInBusy(true)
+    try {
+      const result = await api.operations.createWalkInBooking({ ...walkInForm, guests: Number(walkInForm.guests) }, { idempotencyKey: globalThis.crypto?.randomUUID?.() })
+      showToast(`Đã tạo booking ${result.booking?.bookingCode ?? result.booking?.booking_code ?? ''}.`)
+      setWalkInOpen(false); setWalkInForm({ roomId: '', checkInDate: todayISO(), checkOutDate: '', guests: 1, notes: '', checkInNow: false })
+      await load()
+    } catch (reason) { showToast(getErrorMessage(reason, 'Không thể tạo booking tại quầy.'), 'error') }
+    finally { setWalkInBusy(false) }
+  }
+
   if (!frontDeskRoles.includes(role)) return <Navigate to="/forbidden" replace />
   return <div className="admin-page operations-front-desk">
-    <div className="admin-page__header"><div><span className="eyebrow">VẬN HÀNH · LỄ TÂN</span><h1>Khách đến & trả phòng</h1><p>Danh sách check-in và các kỳ lưu trú đến hạn trả phòng.</p></div></div>
+    <div className="admin-page__header"><div><span className="eyebrow">VẬN HÀNH · LỄ TÂN</span><h1>Khách đến & trả phòng</h1><p>Danh sách check-in và các kỳ lưu trú đến hạn trả phòng.</p></div><button type="button" className="button button--primary" onClick={openWalkIn}>Đặt phòng tại quầy</button></div>
     <div className="operations-front-desk__tabs" role="tablist" aria-label="Danh sách lễ tân">
       <button type="button" role="tab" aria-selected={tab === 'arrivals'} onClick={() => setTab('arrivals')}>Khách sắp đến (N05)</button>
       <button type="button" role="tab" aria-selected={tab === 'departures'} onClick={() => setTab('departures')}>Khách sắp trả phòng (N06)</button>
@@ -126,5 +148,6 @@ export default function OperationsFrontDeskPage() {
     </tbody></table></div>}
     {selected && <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}><section ref={dialogRef} tabIndex={-1} className="operations-detail" role="dialog" aria-modal="true" aria-labelledby="front-desk-detail-title"><button className="operations-detail__close" type="button" onClick={() => setSelected(null)} aria-label="Đóng chi tiết">×</button><span className="eyebrow">{selected.detailType === 'arrivals' ? 'CHI TIẾT BOOKING' : 'CHI TIẾT KỲ LƯU TRÚ'}</span><h2 id="front-desk-detail-title">{selected.bookingCode}</h2><dl><dt>Phòng</dt><dd>{selected.roomNumber} · {selected.roomName} · Tầng {selected.floor ?? '—'}</dd><dt>Nhận phòng</dt><dd>{formatDateVN(selected.checkInDate)}</dd><dt>Trả phòng</dt><dd>{formatDateVN(selected.checkOutDate)}</dd><dt>Số khách</dt><dd>{selected.guests}</dd>{selected.detailType === 'arrivals' ? <><dt>Trạng thái check-in</dt><dd>{selected.stayStatus === 'CHECKED_IN' ? 'Đã check-in' : 'Chờ check-in'}</dd><dt>Vệ sinh</dt><dd>{selected.housekeepingStatus}</dd><dt>Bảo trì</dt><dd>{selected.maintenanceStatus}</dd></> : <><dt>Check-in lúc</dt><dd>{selected.checkedInAt ? new Date(selected.checkedInAt).toLocaleString() : '—'}</dd><dt>Trạng thái</dt><dd>{selected.isOverdue ? 'Quá hạn' : 'Đến hạn hôm nay'}</dd></>}</dl></section></div>}
     {checkOutTarget && <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !checkOutBusy) setCheckOutTarget(null) }}><section ref={dialogRef} tabIndex={-1} className="operations-detail" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><button className="operations-detail__close" type="button" disabled={checkOutBusy} onClick={() => setCheckOutTarget(null)} aria-label="Đóng xác nhận check-out">×</button><span className="eyebrow">KẾT THÚC KỲ LƯU TRÚ</span><h2 id="checkout-title">Check-out {checkOutTarget.bookingCode}</h2><p>Phòng {checkOutTarget.roomNumber} · {checkOutTarget.roomName}</p><p>Giá snapshot: {Number(checkOutTarget.totalPrice ?? 0).toLocaleString('vi-VN')} ₫</p><p>Xác nhận trả phòng và tạo nhiệm vụ dọn phòng?</p><div className="operations-detail__actions"><button type="button" className="button button--outline" disabled={checkOutBusy} onClick={() => setCheckOutTarget(null)}>Hủy</button><button type="button" className="button button--primary" disabled={checkOutBusy} onClick={confirmCheckOut}>{checkOutBusy ? 'Đang xử lý…' : 'Xác nhận check-out'}</button></div></section></div>}
+    {walkInOpen && <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !walkInBusy) setWalkInOpen(false) }}><form ref={dialogRef} tabIndex={-1} className="operations-detail" role="dialog" aria-modal="true" aria-labelledby="walk-in-title" onSubmit={submitWalkIn}><button className="operations-detail__close" type="button" disabled={walkInBusy} onClick={() => setWalkInOpen(false)} aria-label="Đóng đặt phòng">×</button><h2 id="walk-in-title">Đặt phòng tại quầy</h2><label>Phòng<select required value={walkInForm.roomId} onChange={(e) => setWalkInForm({ ...walkInForm, roomId: e.target.value })}><option value="">Chọn phòng</option>{walkInRooms.map((room) => <option key={room.id} value={room.id}>{room.roomNumber} · {room.name} (tối đa {room.capacity} khách)</option>)}</select></label><label>Ngày nhận<input required type="date" min={todayISO()} value={walkInForm.checkInDate} onChange={(e) => setWalkInForm({ ...walkInForm, checkInDate: e.target.value })} /></label><label>Ngày trả<input required type="date" min={walkInForm.checkInDate} value={walkInForm.checkOutDate} onChange={(e) => setWalkInForm({ ...walkInForm, checkOutDate: e.target.value })} /></label><label>Số khách<input required type="number" min="1" max="20" value={walkInForm.guests} onChange={(e) => setWalkInForm({ ...walkInForm, guests: e.target.value })} /></label><label>Ghi chú<textarea maxLength="2000" value={walkInForm.notes} onChange={(e) => setWalkInForm({ ...walkInForm, notes: e.target.value })} /></label><label className="operations-front-desk__checkbox"><input type="checkbox" checked={walkInForm.checkInNow} onChange={(e) => setWalkInForm({ ...walkInForm, checkInNow: e.target.checked })} /> Check-in ngay (chỉ ngày hôm nay)</label><div className="operations-detail__actions"><button type="button" className="button button--outline" disabled={walkInBusy} onClick={() => setWalkInOpen(false)}>Hủy</button><button type="submit" className="button button--primary" disabled={walkInBusy}>{walkInBusy ? 'Đang tạo…' : 'Tạo booking'}</button></div></form></div>}
   </div>
 }

@@ -75,7 +75,7 @@ export default function OperationsDashboardPage() {
   const onTaskFilterChange = (key, value) => setTaskFilters((current) => ({ ...current, [key]: value }))
   const update = async (task, status) => {
     setUpdatingId(task.id)
-    try { const updated = await api.operations.updateHousekeepingTaskStatus(task.id, { status }); setTasks((current) => current.map((item) => item.id === task.id ? { ...item, ...updated } : item)); showToast(status === 'COMPLETED' ? 'Đã hoàn tất nhiệm vụ.' : 'Đã nhận nhiệm vụ dọn phòng.') }
+    try { await api.operations.updateHousekeepingTaskStatus(task.id, { status }); showToast(status === 'COMPLETED' ? 'Đã hoàn tất nhiệm vụ.' : 'Đã nhận nhiệm vụ dọn phòng.'); await load() }
     catch (reason) { showToast(getErrorMessage(reason, 'Không thể cập nhật nhiệm vụ.'), 'error') }
     finally { setUpdatingId('') }
   }

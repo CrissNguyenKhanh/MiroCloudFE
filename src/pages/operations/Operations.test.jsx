@@ -101,7 +101,8 @@ describe('Operations portal', () => {
 
   it('shows housekeeping empty state and starts an assigned task', async () => {
     mocks.auth.user = { ...mocks.auth.user, role: 'HOUSEKEEPING' }
-    mocks.tasks.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'task-1', status: 'PENDING', roomNumber: '204', roomName: 'Deluxe', taskType: 'CHECKOUT_CLEAN', priority: 'HIGH' }])
+    const pendingTask = { id: 'task-1', status: 'PENDING', roomNumber: '204', roomName: 'Deluxe', taskType: 'CHECKOUT_CLEAN', priority: 'HIGH' }
+    mocks.tasks.mockResolvedValueOnce([]).mockResolvedValueOnce([pendingTask]).mockResolvedValueOnce([{ ...pendingTask, status: 'IN_PROGRESS' }])
     const view = render(tree('/operations/housekeeping'))
     expect(await screen.findByText('Chưa có nhiệm vụ')).toBeInTheDocument()
     view.unmount()
@@ -111,6 +112,21 @@ describe('Operations portal', () => {
     const taskRow = screen.getByText('204 · Deluxe').closest('tr')
     expect(await within(taskRow).findByRole('button', { name: 'Hoàn tất' })).toBeInTheDocument()
     expect(within(taskRow).queryByRole('button', { name: 'Bắt đầu dọn' })).toBeNull()
+  })
+
+  it('reloads the selected status filter after a housekeeping task changes status', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'HOUSEKEEPING' }
+    const pendingTask = { id: 'task-filtered', status: 'PENDING', roomNumber: '205', roomName: 'Suite', taskType: 'STAY_OVER', priority: 'NORMAL' }
+    mocks.tasks.mockResolvedValueOnce([pendingTask]).mockResolvedValueOnce([pendingTask]).mockResolvedValueOnce([])
+    render(tree('/operations/housekeeping'))
+    fireEvent.change(await screen.findByLabelText('Lọc trạng thái nhiệm vụ'), { target: { value: 'PENDING' } })
+    await waitFor(() => expect(mocks.tasks).toHaveBeenLastCalledWith({ mine: true, status: 'PENDING' }))
+    const taskRow = await screen.findByText('205 · Suite').then((node) => node.closest('tr'))
+    fireEvent.click(within(taskRow).getByRole('button', { name: 'Bắt đầu dọn' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('task-filtered', { status: 'IN_PROGRESS' }))
+    await waitFor(() => expect(mocks.tasks).toHaveBeenLastCalledWith({ mine: true, status: 'PENDING' }))
+    expect(await screen.findByText('Chưa có nhiệm vụ')).toBeInTheDocument()
+    expect(screen.queryByText('205 · Suite')).not.toBeInTheDocument()
   })
 
   it('lets managers create a housekeeping task with its room and work details', async () => {
