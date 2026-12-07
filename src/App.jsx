@@ -7,10 +7,6 @@ import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import ServiceCatalogPage from "./pages/ServiceCatalogPage";
 import { LoadingState } from "./components/common/States";
-import ServiceOrderPage from "./pages/ServiceOrderPage";
-import ServiceOrderResultPage from "./pages/ServiceOrderResultPage";
-import MyServiceOrdersPage from "./pages/MyServiceOrdersPage";
-import ServiceOrderManagementPage from "./pages/ServiceOrderManagementPage";
 import RoomDetailPage from "./pages/RoomDetailPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -29,13 +25,16 @@ import AdminOutboxPage from "./pages/admin/AdminOutboxPage";
 import OperationsLayout from "./layouts/OperationsLayout";
 import OperationsDashboardPage from "./pages/operations/OperationsDashboardPage";
 import OperationsRoomMapPage from "./pages/operations/OperationsRoomMapPage";
-import { LoadingState } from "./components/common/States";
 const OperationsCalendarPage = lazy(() => import("./pages/operations/OperationsCalendarPage"));
 const OperationsFrontDeskPage = lazy(() => import("./pages/operations/OperationsFrontDeskPage"));
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import { AdminRoute, OperationsRoute, ProtectedRoute } from "./routes/ProtectedRoute";
 
+const ServiceOrderManagementPage = lazy(() => import("./pages/ServiceOrderManagementPage"));
+const ServiceOrderPage = lazy(() => import("./pages/ServiceOrderPage"));
+const ServiceOrderResultPage = lazy(() => import("./pages/ServiceOrderResultPage"));
+const MyServiceOrdersPage = lazy(() => import("./pages/MyServiceOrdersPage"));
 const ServiceCatalogAdminPage = lazy(() => import("./pages/ServiceCatalogAdminPage"));
 const MembershipPage = lazy(() => import("./pages/MembershipPage"));
 const MembershipManagementPage = lazy(() => import("./pages/MembershipManagementPage"));
@@ -56,11 +55,11 @@ export default function App() {
         <Route path="services/admin" element={<ProtectedRoute>
           <Suspense fallback={<LoadingState label="Đang mở danh mục quản trị…" />}><ServiceCatalogAdminPage /></Suspense>
         </ProtectedRoute>} />
-        <Route path="services/:serviceId/order" element={<ProtectedRoute><ServiceOrderPage /></ProtectedRoute>} />
-        <Route path="services/orders" element={<ProtectedRoute><MyServiceOrdersPage /></ProtectedRoute>} />
-        <Route path="services/orders/:orderId" element={<ProtectedRoute><ServiceOrderResultPage /></ProtectedRoute>} />
-        <Route path="services/manage" element={<ProtectedRoute><ServiceOrderManagementPage /></ProtectedRoute>} />
-        <Route path="services/manage/:id" element={<ProtectedRoute><ServiceOrderManagementPage /></ProtectedRoute>} />
+        <Route path="services/:serviceId/order" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở trang dịch vụ…" />}><ServiceOrderPage /></Suspense></ProtectedRoute>} />
+        <Route path="services/orders" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở trang dịch vụ…" />}><MyServiceOrdersPage /></Suspense></ProtectedRoute>} />
+        <Route path="services/orders/:orderId" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở trang dịch vụ…" />}><ServiceOrderResultPage /></Suspense></ProtectedRoute>} />
+        <Route path="services/manage" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở trang dịch vụ…" />}><ServiceOrderManagementPage /></Suspense></ProtectedRoute>} />
+        <Route path="services/manage/:id" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở trang dịch vụ…" />}><ServiceOrderManagementPage /></Suspense></ProtectedRoute>} />
         <Route path="services/manage/billing/:bookingId" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở tổng kết chi phí…" />}><StaffBookingBillingPage /></Suspense></ProtectedRoute>} />
         <Route path="promotions" element={<Suspense fallback={<LoadingState label="Đang mở ưu đãi…" />}><PromotionsPage /></Suspense>} />
         <Route path="promotions/manage" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở quản lý ưu đãi…" />}><PromotionManagementPage /></Suspense></ProtectedRoute>} />
