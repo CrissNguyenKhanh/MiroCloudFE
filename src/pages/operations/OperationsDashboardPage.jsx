@@ -63,14 +63,16 @@ export default function OperationsDashboardPage() {
   const [taskFilters, setTaskFilters] = useState({ status: '', taskType: '', priority: '', mine: role === 'HOUSEKEEPING' })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [loadedViewKey, setLoadedViewKey] = useState('')
   const [updatingId, setUpdatingId] = useState('')
   const requestIdRef = useRef(0)
   const currentViewKeyRef = useRef('')
   const loadRef = useRef(null)
-  currentViewKeyRef.current = JSON.stringify({ role, needsReception, needsTasks, taskFilters })
+  const viewKey = JSON.stringify({ role, needsReception, needsTasks, taskFilters })
+  currentViewKeyRef.current = viewKey
   const load = useCallback(async () => {
     const requestId = ++requestIdRef.current
-    const requestViewKey = JSON.stringify({ role, needsReception, needsTasks, taskFilters })
+    const requestViewKey = viewKey
     setLoading(true); setError('')
     try {
       const taskParams = { mine: role === 'HOUSEKEEPING' && taskFilters.mine }
@@ -79,15 +81,16 @@ export default function OperationsDashboardPage() {
       if (taskFilters.priority) taskParams.priority = taskFilters.priority
       const [overview, taskList] = await Promise.all([needsReception ? api.operations.getReceptionOverview() : Promise.resolve(null), needsTasks ? api.operations.getHousekeepingTasks(taskParams) : Promise.resolve(null)])
       if (requestId !== requestIdRef.current || requestViewKey !== currentViewKeyRef.current) return
-      setReception(overview); setTasks(taskList)
+      setReception(overview); setTasks(taskList); setLoadedViewKey(requestViewKey)
     } catch (reason) {
       if (requestId === requestIdRef.current && requestViewKey === currentViewKeyRef.current) {
         setError(getErrorMessage(reason, 'Could not load operations data.'))
+        setLoadedViewKey(requestViewKey)
       }
     } finally {
       if (requestId === requestIdRef.current && requestViewKey === currentViewKeyRef.current) setLoading(false)
     }
-  }, [needsReception, needsTasks, role, taskFilters])
+  }, [needsReception, needsTasks, role, taskFilters, viewKey])
   loadRef.current = load
   useEffect(() => {
     load()
@@ -102,8 +105,8 @@ export default function OperationsDashboardPage() {
   }
   if (housekeepingPath && !allowedHousekeepingRole) return <Navigate to="/forbidden" replace />
   if (housekeepingManager) return <Suspense fallback={<div className="admin-page"><LoadingState label="Đang tải công việc buồng phòng…" /></div>}><HousekeepingManagerView /></Suspense>
-  if (loading) return <div className="admin-page"><LoadingState label="Đang tải dữ liệu vận hành…" /></div>
-  if (error) return <div className="admin-page"><ErrorState message={error} onRetry={load} /></div>
+  if (error && loadedViewKey === viewKey) return <div className="admin-page"><ErrorState message={error} onRetry={load} /></div>
+  if (loading || loadedViewKey !== viewKey) return <div className="admin-page"><LoadingState label="Đang tải dữ liệu vận hành…" /></div>
   if (housekeepingOnly) return <div className="admin-page"><HousekeepingView tasks={tasks ?? []} onUpdate={update} updatingId={updatingId} filters={taskFilters} onFilterChange={onTaskFilterChange} role={role} currentUserId={user?.id} /></div>
   return <div className="admin-page"><ReceptionView data={reception} />{needsTasks && <HousekeepingView tasks={tasks ?? []} onUpdate={update} updatingId={updatingId} filters={taskFilters} onFilterChange={onTaskFilterChange} role={role} currentUserId={user?.id} />}</div>
 }

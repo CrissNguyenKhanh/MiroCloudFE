@@ -12,11 +12,11 @@ import { addDays, todayISO } from '../../utils/date'
 
 const mocks = vi.hoisted(() => ({
   auth: { isAuthenticated: true, isOperationsStaff: true, isInitializing: false, restoreError: '', retrySession: vi.fn(), user: { id: 'staff-1', role: 'RECEPTIONIST', fullName: 'Test Staff' }, logout: vi.fn() },
-  showToast: vi.fn(), overview: vi.fn(), tasks: vi.fn(), createTask: vi.fn(), assignTask: vi.fn(), update: vi.fn(), rooms: vi.fn(), roomUpdate: vi.fn(), calendar: vi.fn(), arrivals: vi.fn(), departures: vi.fn(), checkIn: vi.fn(), checkOut: vi.fn(), stays: vi.fn(),
+  showToast: vi.fn(), overview: vi.fn(), tasks: vi.fn(), createTask: vi.fn(), assignTask: vi.fn(), update: vi.fn(), rooms: vi.fn(), roomUpdate: vi.fn(), calendar: vi.fn(), arrivals: vi.fn(), departures: vi.fn(), checkIn: vi.fn(), checkOut: vi.fn(), stays: vi.fn(), adminListUsers: vi.fn(),
 }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => mocks.auth }))
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
-vi.mock('../../api', () => ({ api: { operations: { getReceptionOverview: mocks.overview, getHousekeepingTasks: mocks.tasks, createHousekeepingTask: mocks.createTask, assignHousekeepingTask: mocks.assignTask, updateHousekeepingTaskStatus: mocks.update, getOperationRooms: mocks.rooms, updateRoomOperationStatus: mocks.roomUpdate, getOperationsCalendar: mocks.calendar, getOperationsArrivals: mocks.arrivals, getOperationsDepartures: mocks.departures, checkInStay: mocks.checkIn, checkOutStay: mocks.checkOut, getOperationsStays: mocks.stays } }, getErrorMessage: (error) => error.message }))
+vi.mock('../../api', () => ({ api: { identity: { adminListUsers: mocks.adminListUsers }, operations: { getReceptionOverview: mocks.overview, getHousekeepingTasks: mocks.tasks, createHousekeepingTask: mocks.createTask, assignHousekeepingTask: mocks.assignTask, updateHousekeepingTaskStatus: mocks.update, getOperationRooms: mocks.rooms, updateRoomOperationStatus: mocks.roomUpdate, getOperationsCalendar: mocks.calendar, getOperationsArrivals: mocks.arrivals, getOperationsDepartures: mocks.departures, checkInStay: mocks.checkIn, checkOutStay: mocks.checkOut, getOperationsStays: mocks.stays } }, getErrorMessage: (error) => error.message }))
 
 function tree(path = '/operations', content = <OperationsDashboardPage />) {
   return <MemoryRouter initialEntries={[path]}><Routes>
@@ -59,6 +59,7 @@ describe('Operations portal', () => {
     mocks.checkIn.mockReset().mockResolvedValue({ stay: { id: 'stay-new', status: 'CHECKED_IN' }, bookingCode: 'BK-DEMO-101', roomNumber: '101', roomName: 'Deluxe Garden' })
     mocks.checkOut.mockReset().mockResolvedValue({ stay: { status: 'CHECKED_OUT' }, housekeepingTask: { id: 'clean-task-1' }, totalPrice: 2400000 })
     mocks.stays.mockReset().mockResolvedValue([])
+    mocks.adminListUsers.mockReset().mockResolvedValue({ data: [] })
     mocks.showToast.mockReset()
   })
 
@@ -97,6 +98,16 @@ describe('Operations portal', () => {
     mocks.overview.mockRejectedValueOnce(new Error('Could not load'))
     render(tree())
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load')
+  })
+
+  it('navigates from housekeeping management to the reception overview', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'MANAGER' }
+    mocks.overview.mockResolvedValue(emptyOverview)
+    render(tree('/operations/housekeeping'))
+    expect(await screen.findByRole('heading', { name: 'Nhiệm vụ buồng phòng' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Tổng quan lễ tân' }))
+    expect(await screen.findByRole('heading', { name: 'Tổng quan lễ tân' })).toBeInTheDocument()
+    expect(mocks.overview).toHaveBeenCalled()
   })
 
   it('shows housekeeping empty state and starts an assigned task', async () => {
@@ -159,6 +170,19 @@ describe('Operations portal', () => {
     fireEvent.change(within(dialog).getByLabelText('Độ ưu tiên'), { target: { value: 'URGENT' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu phân công' }))
     await waitFor(() => expect(mocks.assignTask).toHaveBeenCalledWith('task-1', { assignedTo: 'staff-9', priority: 'URGENT' }))
+  })
+
+  it('only loads the admin user list for admins managing housekeeping', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'MANAGER' }
+    const managerView = render(tree('/operations/housekeeping'))
+    await screen.findByText('Chưa có nhiệm vụ')
+    expect(mocks.adminListUsers).not.toHaveBeenCalled()
+    managerView.unmount()
+
+    mocks.auth.user = { ...mocks.auth.user, role: 'ADMIN' }
+    render(tree('/operations/housekeeping'))
+    await screen.findByText('Chưa có nhiệm vụ')
+    expect(mocks.adminListUsers).toHaveBeenCalledTimes(1)
   })
 
   it('keeps manager task controls hidden from housekeeping staff', async () => {

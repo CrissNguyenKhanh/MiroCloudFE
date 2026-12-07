@@ -1,4 +1,4 @@
-import { asCollection, encodeId, fromApi, normalizeBooking } from './mapping'
+import { asCollection, encodeId, fromApi, normalizeBooking, toApi } from './mapping'
 
 function setDefined(target, key, value) {
   if (value !== undefined) target[key] = value

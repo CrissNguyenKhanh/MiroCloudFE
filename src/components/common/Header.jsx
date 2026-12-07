@@ -13,11 +13,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
-import {
-  createNotificationSocket,
-  NOTIFICATION_CREATED_EVENT,
-  NOTIFICATIONS_CHANGED_EVENT,
-} from "../../realtime/notificationSocket";
+import { NOTIFICATIONS_CHANGED_EVENT } from "../../realtime/notificationSocket";
 import Brand from "./Brand";
 
 const NOTIFICATION_POLL_INTERVAL_MS = 60_000;
@@ -77,12 +73,6 @@ export default function Header() {
       }
     };
 
-    const handleNotificationCreated = (message) => {
-      window.dispatchEvent(
-        new CustomEvent(NOTIFICATION_CREATED_EVENT, { detail: message }),
-      );
-      return refreshNotifications(message);
-    };
     const handleNotificationsChanged = () => refreshNotifications();
 
     refreshNotifications();
@@ -90,9 +80,6 @@ export default function Header() {
       refreshNotifications,
       NOTIFICATION_POLL_INTERVAL_MS,
     );
-    const socket = createNotificationSocket({
-      onNotification: handleNotificationCreated,
-    });
     window.addEventListener(
       NOTIFICATIONS_CHANGED_EVENT,
       handleNotificationsChanged,
@@ -105,7 +92,6 @@ export default function Header() {
         NOTIFICATIONS_CHANGED_EVENT,
         handleNotificationsChanged,
       );
-      socket.close();
     };
   }, [isAuthenticated, showToast, user?.id]);
 
