@@ -26,9 +26,15 @@ import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
 import AdminNotificationsPage from "./pages/admin/AdminNotificationsPage";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import AdminOutboxPage from "./pages/admin/AdminOutboxPage";
+import OperationsLayout from "./layouts/OperationsLayout";
+import OperationsDashboardPage from "./pages/operations/OperationsDashboardPage";
+import OperationsRoomMapPage from "./pages/operations/OperationsRoomMapPage";
+import { LoadingState } from "./components/common/States";
+const OperationsCalendarPage = lazy(() => import("./pages/operations/OperationsCalendarPage"));
+const OperationsFrontDeskPage = lazy(() => import("./pages/operations/OperationsFrontDeskPage"));
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
-import { AdminRoute, ProtectedRoute } from "./routes/ProtectedRoute";
+import { AdminRoute, OperationsRoute, ProtectedRoute } from "./routes/ProtectedRoute";
 
 const ServiceCatalogAdminPage = lazy(() => import("./pages/ServiceCatalogAdminPage"));
 const MembershipPage = lazy(() => import("./pages/MembershipPage"));
@@ -119,6 +125,16 @@ export default function App() {
         />
         <Route path="forbidden" element={<ForbiddenPage />} />
         <Route path="*" element={<NotFoundPage />} />
+      </Route>
+      <Route
+        path="operations"
+        element={<OperationsRoute><OperationsLayout /></OperationsRoute>}
+      >
+        <Route index element={<OperationsDashboardPage />} />
+        <Route path="housekeeping" element={<OperationsDashboardPage />} />
+        <Route path="rooms" element={<OperationsRoomMapPage />} />
+        <Route path="calendar" element={<Suspense fallback={<LoadingState label="Đang tải lịch…" />}><OperationsCalendarPage /></Suspense>} />
+        <Route path="front-desk" element={<Suspense fallback={<LoadingState label="Đang tải danh sách…" />}><OperationsFrontDeskPage /></Suspense>} />
       </Route>
       <Route
         path="admin"

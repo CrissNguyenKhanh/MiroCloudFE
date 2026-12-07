@@ -44,6 +44,7 @@ export default function Header() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const isOperationsStaff = ["RECEPTIONIST", "HOUSEKEEPING", "MANAGER", "ADMIN"].includes(String(user?.role ?? "").toUpperCase());
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -238,6 +239,9 @@ export default function Header() {
                   {api.revenue && canReadRevenue(user.role) && (
                     <NavLink to="/reports/revenue" onClick={closeMenus}>Thực thu MOCK</NavLink>
                   )}
+                  {isOperationsStaff && <NavLink to="/operations" onClick={closeMenus}>
+                    <ShieldCheck size={17} /> Cổng vận hành
+                  </NavLink>}
                   {isAdmin && (
                     <NavLink to="/admin" onClick={closeMenus}>
                       <ShieldCheck size={17} /> Quản trị

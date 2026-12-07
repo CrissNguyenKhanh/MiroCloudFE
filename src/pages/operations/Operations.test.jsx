@@ -1,0 +1,177 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OperationsRoute } from '../../routes/ProtectedRoute'
+import OperationsLayout from '../../layouts/OperationsLayout'
+import OperationsDashboardPage from './OperationsDashboardPage'
+import OperationsRoomMapPage from './OperationsRoomMapPage'
+import OperationsCalendarPage from './OperationsCalendarPage'
+import OperationsFrontDeskPage from './OperationsFrontDeskPage'
+import { addDays, todayISO } from '../../utils/date'
+
+const mocks = vi.hoisted(() => ({
+  auth: { isAuthenticated: true, isOperationsStaff: true, isInitializing: false, restoreError: '', retrySession: vi.fn(), user: { id: 'staff-1', role: 'RECEPTIONIST', fullName: 'Test Staff' }, logout: vi.fn() },
+  showToast: vi.fn(), overview: vi.fn(), tasks: vi.fn(), update: vi.fn(), rooms: vi.fn(), roomUpdate: vi.fn(), calendar: vi.fn(), arrivals: vi.fn(), departures: vi.fn(),
+}))
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => mocks.auth }))
+vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
+vi.mock('../../api', () => ({ api: { operations: { getReceptionOverview: mocks.overview, getHousekeepingTasks: mocks.tasks, updateHousekeepingTaskStatus: mocks.update, getOperationRooms: mocks.rooms, updateRoomOperationStatus: mocks.roomUpdate, getOperationsCalendar: mocks.calendar, getOperationsArrivals: mocks.arrivals, getOperationsDepartures: mocks.departures } }, getErrorMessage: (error) => error.message }))
+
+function tree(path = '/operations', content = <OperationsDashboardPage />) {
+  return <MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/operations" element={<OperationsRoute><OperationsLayout /></OperationsRoute>}>
+      <Route index element={content} /><Route path="housekeeping" element={content} />
+      <Route path="rooms" element={<OperationsRoomMapPage />} />
+      <Route path="calendar" element={<OperationsCalendarPage />} />
+      <Route path="front-desk" element={<OperationsFrontDeskPage />} />
+    </Route>
+    <Route path="/login" element={<p>Login page</p>} /><Route path="/forbidden" element={<p>Forbidden page</p>} />
+  </Routes></MemoryRouter>
+}
+const emptyOverview = { date: '2026-12-06', arrivalsToday: [], departuresToday: [], pendingBookings: [], inHouseCount: 0, arrivalCount: 0, departureCount: 0, pendingBookingCount: 0 }
+
+describe('Operations portal', () => {
+  beforeEach(() => {
+    mocks.auth = { ...mocks.auth, isAuthenticated: true, isOperationsStaff: true, isInitializing: false, restoreError: '', user: { id: 'staff-1', role: 'RECEPTIONIST', fullName: 'Test Staff' } }
+    mocks.overview.mockReset().mockResolvedValue(emptyOverview)
+    mocks.tasks.mockReset().mockResolvedValue([])
+    mocks.update.mockReset().mockResolvedValue({ status: 'IN_PROGRESS' })
+    mocks.rooms.mockReset().mockResolvedValue({
+      floors: [1, 2],
+      rooms: [
+        { id: 'room-101', roomNumber: '101', name: 'Garden', roomType: 'deluxe', floor: 1, capacity: 2, status: 'ACTIVE', housekeepingStatus: 'CLEAN', maintenanceStatus: 'NONE', occupancyStatus: 'VACANT', bookingCode: 'BK-101' },
+        { id: 'room-201', roomNumber: '201', name: 'River View', roomType: 'suite', floor: 2, capacity: 3, status: 'ACTIVE', housekeepingStatus: 'DIRTY', maintenanceStatus: 'NEEDED', occupancyStatus: 'ARRIVING_TODAY' },
+      ],
+      summary: { totalRooms: 2, byOccupancy: { VACANT: 1, ARRIVING_TODAY: 1 }, byHousekeepingStatus: {}, byMaintenanceStatus: {} },
+    })
+    mocks.roomUpdate.mockReset().mockImplementation(async (_id, payload) => payload)
+    mocks.calendar.mockReset().mockResolvedValue({
+      startDate: todayISO(), endDate: addDays(todayISO(), 7), floors: [1, 2], roomTypes: ['deluxe'],
+      rooms: [{ id: 'room-101', roomNumber: '101', name: 'Garden', roomType: 'deluxe', floor: 1, capacity: 2,
+        bookings: [{ bookingId: 'booking-1', bookingCode: 'BK-101', checkInDate: addDays(todayISO(), 1), checkOutDate: addDays(todayISO(), 3), guests: 2, stayStatus: 'NOT_CHECKED_IN' }] }],
+    })
+    mocks.arrivals.mockReset().mockResolvedValue([{ bookingId: 'booking-1', bookingCode: 'BK-101', roomNumber: '101', roomName: 'Garden', floor: 1, checkInDate: todayISO(), checkOutDate: addDays(todayISO(), 2), guests: 2, stayId: null, stayStatus: null, housekeepingStatus: 'CLEAN', maintenanceStatus: 'NONE' }])
+    mocks.departures.mockReset().mockResolvedValue([{ stayId: 'stay-1', bookingId: 'booking-2', bookingCode: 'BK-201', roomNumber: '201', roomName: 'River View', floor: 2, checkInDate: addDays(todayISO(), -2), checkOutDate: addDays(todayISO(), -1), checkedInAt: `${addDays(todayISO(), -2)}T14:00:00+07:00`, guests: 2, isOverdue: true }])
+    mocks.showToast.mockReset()
+  })
+
+  it('redirects signed out and unauthorized users through the operations guard', () => {
+    mocks.auth.isAuthenticated = false
+    const signedOut = render(tree('/operations', <p>Private operations</p>))
+    expect(screen.getByText('Login page')).toBeInTheDocument()
+    signedOut.unmount()
+    mocks.auth.isAuthenticated = true; mocks.auth.isOperationsStaff = false
+    render(tree('/operations', <p>Private operations</p>))
+    expect(screen.getByText('Forbidden page')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['RECEPTIONIST', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng']],
+    ['HOUSEKEEPING', ['Sơ đồ phòng', 'Nhiệm vụ buồng phòng']],
+    ['MANAGER', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng', 'Nhiệm vụ buồng phòng']],
+    ['ADMIN', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng', 'Nhiệm vụ buồng phòng']],
+  ])('shows the shared sidebar links for %s', (role, labels) => {
+    mocks.auth.user = { ...mocks.auth.user, role }
+    render(tree('/operations', <p>Portal content</p>))
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng vận hành' })
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent.trim())).toEqual(labels)
+    expect(screen.getByText(role === 'RECEPTIONIST' ? 'Lễ tân' : role === 'HOUSEKEEPING' ? 'Buồng phòng' : role === 'ADMIN' ? 'Quản trị viên' : 'Quản lý')).toBeInTheDocument()
+  })
+
+  it('renders reception loading, empty, and error states', async () => {
+    let resolveOverview
+    mocks.overview.mockReturnValueOnce(new Promise((resolve) => { resolveOverview = resolve }))
+    const view = render(tree())
+    expect(screen.getByRole('status')).toHaveTextContent('Đang tải dữ liệu vận hành')
+    resolveOverview(emptyOverview)
+    expect(await screen.findByText('Tổng quan lễ tân')).toBeInTheDocument()
+    expect(screen.getByText('Không có khách đến hôm nay.')).toBeInTheDocument()
+    view.unmount()
+    mocks.overview.mockRejectedValueOnce(new Error('Could not load'))
+    render(tree())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load')
+  })
+
+  it('shows housekeeping empty state and starts an assigned task', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'HOUSEKEEPING' }
+    mocks.tasks.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'task-1', status: 'PENDING', roomNumber: '204', roomName: 'Deluxe', taskType: 'CHECKOUT_CLEAN', priority: 'HIGH' }])
+    const view = render(tree('/operations/housekeeping'))
+    expect(await screen.findByText('Chưa có nhiệm vụ')).toBeInTheDocument()
+    view.unmount()
+    render(tree('/operations/housekeeping'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu dọn' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('task-1', { status: 'IN_PROGRESS' }))
+    const taskRow = screen.getByText('204 · Deluxe').closest('tr')
+    expect(await within(taskRow).findByRole('button', { name: 'Hoàn tất' })).toBeInTheDocument()
+    expect(within(taskRow).queryByRole('button', { name: 'Bắt đầu dọn' })).toBeNull()
+  })
+
+  it('renders housekeeping loading and error states', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'HOUSEKEEPING' }
+    let rejectTasks
+    mocks.tasks.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectTasks = reject }))
+    const view = render(tree('/operations/housekeeping'))
+    expect(screen.getByRole('status')).toHaveTextContent('Đang tải dữ liệu vận hành')
+    rejectTasks(new Error('Tasks unavailable'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tasks unavailable')
+    view.unmount()
+  })
+
+  it('groups rooms by floor, applies filters, and keeps receptionist controls read only', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'RECEPTIONIST' }
+    render(tree('/operations/rooms'))
+    expect(await screen.findByRole('heading', { name: /Tầng 1/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Tầng 2/ })).toBeInTheDocument()
+    expect(within(screen.getByText('201').closest('article')).getByText('Sắp đến')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Vệ sinh phòng 101')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Lọc theo tầng'), { target: { value: '2' } })
+    await waitFor(() => expect(mocks.rooms).toHaveBeenLastCalledWith({ floor: '2' }))
+  })
+
+  it('allows housekeeping to update cleanliness and report maintenance', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'HOUSEKEEPING' }
+    render(tree('/operations/rooms'))
+    const housekeeping = await screen.findByLabelText('Vệ sinh phòng 101')
+    fireEvent.change(housekeeping, { target: { value: 'DIRTY' } })
+    await waitFor(() => expect(mocks.roomUpdate).toHaveBeenCalledWith('room-101', { housekeepingStatus: 'DIRTY' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Báo bảo trì' }))
+    await waitFor(() => expect(mocks.roomUpdate).toHaveBeenCalledWith('room-101', { maintenanceStatus: 'NEEDED' }))
+    expect(screen.queryByLabelText('Bảo trì phòng 101')).not.toBeInTheDocument()
+  })
+
+  it('allows managers to update maintenance status', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'MANAGER' }
+    render(tree('/operations/rooms'))
+    fireEvent.change(await screen.findByLabelText('Bảo trì phòng 101'), { target: { value: 'IN_PROGRESS' } })
+    await waitFor(() => expect(mocks.roomUpdate).toHaveBeenCalledWith('room-101', { maintenanceStatus: 'IN_PROGRESS' }))
+  })
+
+  it('renders the room calendar, navigates weeks, and opens a booking detail panel', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'RECEPTIONIST' }
+    render(tree('/operations/calendar'))
+    const [booking] = await screen.findAllByRole('button', { name: /BK-101/ })
+    expect(mocks.calendar).toHaveBeenCalledWith({ startDate: todayISO(), endDate: addDays(todayISO(), 7) })
+    fireEvent.click(booking)
+    expect(await screen.findByRole('dialog')).toHaveTextContent('BK-101')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Chưa check-in')
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng chi tiết' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tuần sau' }))
+    await waitFor(() => expect(mocks.calendar).toHaveBeenLastCalledWith({ startDate: addDays(todayISO(), 7), endDate: addDays(todayISO(), 14) }))
+  })
+
+  it('filters arrivals and departures, switches tabs, and opens a stay detail', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'MANAGER' }
+    render(tree('/operations/front-desk'))
+    expect(await screen.findByText('BK-101')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Tìm theo mã booking hoặc số phòng'), { target: { value: '101' } })
+    fireEvent.change(screen.getByLabelText('Lọc trạng thái check-in'), { target: { value: 'PENDING_CHECKIN' } })
+    await waitFor(() => expect(mocks.arrivals).toHaveBeenLastCalledWith({ date: todayISO(), search: '101', status: 'PENDING_CHECKIN' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Khách sắp trả phòng (N06)' }))
+    expect(await screen.findByText('BK-201')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Chỉ hiện quá hạn'))
+    await waitFor(() => expect(mocks.departures).toHaveBeenLastCalledWith({ date: todayISO(), search: '101', overdueOnly: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('BK-201')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Quá hạn')
+  })
+})

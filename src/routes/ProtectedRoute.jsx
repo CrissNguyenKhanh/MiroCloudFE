@@ -60,3 +60,13 @@ export function AdminRoute({ children }) {
   if (!isAdmin) return <Navigate to="/forbidden" replace />;
   return children;
 }
+
+export function OperationsRoute({ children }) {
+  const { isAuthenticated, isOperationsStaff, isInitializing, restoreError, retrySession } = useAuth();
+  const location = useLocation();
+  if (isInitializing) return <SessionRestoreLoading />;
+  if (restoreError) return <SessionRestoreError message={restoreError} onRetry={retrySession} />;
+  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+  if (!isOperationsStaff) return <Navigate to="/forbidden" replace />;
+  return children;
+}

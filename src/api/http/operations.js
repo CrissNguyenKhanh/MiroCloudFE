@@ -1,0 +1,37 @@
+import { fromApi, toApi } from './mapping'
+
+export function createOperationsHttpApi(request) {
+  return {
+    async getReceptionOverview(params = {}) {
+      return fromApi(await request('/api/v1/operations/reception/overview', { query: params }))
+    },
+    async getHousekeepingTasks(params = {}) {
+      const result = await request('/api/v1/operations/housekeeping/tasks', { query: params })
+      return Array.isArray(result) ? result.map(fromApi) : []
+    },
+    async updateHousekeepingTaskStatus(taskId, payload = {}) {
+      return fromApi(await request(`/api/v1/operations/housekeeping/tasks/${encodeURIComponent(taskId)}/status`, {
+        method: 'PATCH', body: toApi(payload),
+      }))
+    },
+    async getOperationRooms(params = {}) {
+      return fromApi(await request('/api/v1/operations/rooms', { query: params }))
+    },
+    async updateRoomOperationStatus(roomId, payload = {}) {
+      return fromApi(await request(`/api/v1/operations/rooms/${encodeURIComponent(roomId)}/status`, {
+        method: 'PATCH', body: payload,
+      }))
+    },
+    async getOperationsCalendar(params = {}) {
+      return fromApi(await request('/api/v1/operations/calendar', { query: params }))
+    },
+    async getOperationsArrivals(params = {}) {
+      const result = await request('/api/v1/operations/arrivals', { query: params })
+      return Array.isArray(result) ? result.map(fromApi) : []
+    },
+    async getOperationsDepartures(params = {}) {
+      const result = await request('/api/v1/operations/departures', { query: params })
+      return Array.isArray(result) ? result.map(fromApi) : []
+    },
+  }
+}
