@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
+import { PromotionsPage } from "./components/bookings/PromotionOptions";
 import AdminLayout from "./layouts/AdminLayout";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
@@ -32,6 +33,7 @@ import { AdminRoute, ProtectedRoute } from "./routes/ProtectedRoute";
 const ServiceCatalogAdminPage = lazy(() => import("./pages/ServiceCatalogAdminPage"));
 const MembershipPage = lazy(() => import("./pages/MembershipPage"));
 const MembershipManagementPage = lazy(() => import("./pages/MembershipManagementPage"));
+const PromotionManagementPage = lazy(() => import("./pages/PromotionManagementPage"));
 const InvoicesPage = lazy(() => import("./pages/InvoicesPage"));
 const InvoiceDetailPage = lazy(() => import("./pages/InvoiceDetailPage"));
 const RefundsPage = lazy(() => import("./pages/RefundsPage"));
@@ -53,6 +55,8 @@ export default function App() {
         <Route path="services/manage" element={<ProtectedRoute><ServiceOrderManagementPage /></ProtectedRoute>} />
         <Route path="services/manage/:id" element={<ProtectedRoute><ServiceOrderManagementPage /></ProtectedRoute>} />
         <Route path="services/manage/billing/:bookingId" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở tổng kết chi phí…" />}><StaffBookingBillingPage /></Suspense></ProtectedRoute>} />
+        <Route path="promotions" element={<Suspense fallback={<LoadingState label="Đang mở ưu đãi…" />}><PromotionsPage /></Suspense>} />
+        <Route path="promotions/manage" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở quản lý ưu đãi…" />}><PromotionManagementPage /></Suspense></ProtectedRoute>} />
         <Route path="payments/refunds" element={<ProtectedRoute>
           <Suspense fallback={<LoadingState label="Đang mở hoàn tiền…" />}><RefundsPage /></Suspense>
         </ProtectedRoute>} />

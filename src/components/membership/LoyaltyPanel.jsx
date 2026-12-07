@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { api, getErrorMessage } from "../../api";
 import { EmptyState, ErrorState, LoadingState } from "../common/States";
@@ -40,6 +41,9 @@ export default function LoyaltyPanel({ staffMembershipId, membershipVersion }) {
       </dl>
       <p>Mỗi {numbers.format(summary.policy.earnRateVnd)} VND tiền phòng hợp lệ được 1 điểm khi thành viên đang tham gia. Điểm MOCK dùng trong chương trình thử nghiệm và không có giá trị tiền thật.</p>
       {summary.tier && <TierSummary tier={summary.tier} />}
+      {!staffMembershipId && api.promotions && summary.tier?.membershipEligible && (
+        <p><Link className="text-link" to="/promotions">Xem ưu đãi phòng đang mở</Link></p>
+      )}
       <h3>Lịch sử điểm</h3>
       {summary.transactions.length === 0 ? <EmptyState title="Chưa có giao dịch điểm" /> : (
         <ul className="loyalty-history">{summary.transactions.map((entry) => (

@@ -83,6 +83,11 @@ function BookingResult({ bookingId, userId }) {
           <div><MapPin /><span><small>{cancelled ? 'Giá lúc đặt' : 'Tổng đã xác nhận'}</small><strong>{formatCurrency(booking.totalPrice)}</strong><small>Giá do booking backend trả về</small></span></div>
         </div>
 
+        {booking.pricing && <section className="inline-notice" aria-label="Giá phòng sau ưu đãi">
+          <strong>{booking.pricing.promotionName}</strong>
+          <p>Giá gốc {formatCurrency(Number(booking.pricing.originalAmount))} · Giảm {formatCurrency(Number(booking.pricing.discountAmount))}
+            {" "}· Giá cuối {formatCurrency(Number(booking.pricing.finalAmount))}</p>
+        </section>}
         <PaymentPanel
           booking={booking}
           userId={userId}

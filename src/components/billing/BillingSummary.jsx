@@ -38,7 +38,12 @@ export default function BillingSummary({ bookingId, staff = false, revision }) {
         <h3>Tiền phòng</h3>
         <p>{statusLabels[room.status]}</p>
         <dl>
-          <MoneyRow label="Giá phòng lúc đặt" amount={room.bookedAmount} />
+          {room.discountAmount > 0 && <>
+            <MoneyRow label="Giá phòng trước ưu đãi" amount={room.originalRoomAmount} field="room-original" />
+            <MoneyRow label="Khoản giảm tiền phòng" amount={room.discountAmount} field="room-discount" />
+          </>}
+          <MoneyRow label={room.discountAmount > 0 ? "Giá phòng sau ưu đãi" : "Giá phòng lúc đặt"}
+            amount={room.bookedAmount} field="room-booked" />
           <MoneyRow label="Phí phòng được tính" amount={room.chargedAmount} />
           {room.refundedAmount > 0 ? <>
             <MoneyRow label="Tiền phòng đã thu" amount={room.grossPaidAmount} field="room-gross" />

@@ -295,6 +295,7 @@ export default function MyBookingsPage() {
                           </span>
                           <StatusBadge status={booking.status} />
                           <PaymentStatusBadge status={booking.paymentStatus} />
+                          {booking.pricing && <small>Đã giảm {formatCurrency(Number(booking.pricing.discountAmount))} tiền phòng</small>}
                         </div>
                         <div>
                           <span className="eyebrow">

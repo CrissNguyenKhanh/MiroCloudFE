@@ -2,6 +2,7 @@ import { createHttpClient } from "../client";
 import { apiConfig } from "../config";
 import { createBookingBillingHttpApi } from "./bookingBilling";
 import { createBookingsHttpApi } from "./bookings";
+import { createPromotionsHttpApi } from "./promotions";
 import { createInvoicesHttpApi } from "./invoices";
 import { createIdentityHttpApi } from "./identity";
 import { createLoyaltyHttpApi } from "./loyalty";
@@ -41,6 +42,7 @@ export function createHttpApi(config = apiConfig) {
     bookingBilling: createBookingBillingHttpApi(bookingRequest),
     payments: createPaymentsHttpApi(bookingRequest),
     membership: createMembershipHttpApi(bookingRequest),
+    promotions: createPromotionsHttpApi(bookingRequest),
     invoices: createInvoicesHttpApi(bookingRequest),
     refunds: createRefundHttpApi(bookingRequest),
     loyalty: createLoyaltyHttpApi(bookingRequest),

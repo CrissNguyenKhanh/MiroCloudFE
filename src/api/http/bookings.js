@@ -13,6 +13,9 @@ function bookingBody(payload = {}) {
     const guests = Number(payload.guests)
     setDefined(body, 'guests', Number.isFinite(guests) ? guests : payload.guests)
   }
+  setDefined(body,'voucher_code',payload.voucherCode ?? payload.voucher_code)
+  setDefined(body,'promotion_id',payload.promotionId ?? payload.promotion_id)
+  setDefined(body,'price_confirmation',payload.priceConfirmation ?? payload.price_confirmation)
   return body
 }
 

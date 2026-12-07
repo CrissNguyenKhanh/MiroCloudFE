@@ -3,6 +3,8 @@ import { AlertTriangle, ArrowLeft, LockKeyhole, ShieldCheck, UserRound } from 'l
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, isMockMode } from '../api'
 import { getErrorMessage } from '../api/errors'
+import { CheckoutOffers } from '../components/bookings/PromotionOptions'
+import { clearPendingBooking, pendingBookingKey, readPendingBooking, savePendingBooking } from '../utils/checkout-promotion'
 import PriceSummary from '../components/bookings/PriceSummary'
 import { ErrorState, FieldError, LoadingState } from '../components/common/States'
 import RoomVisual from '../components/rooms/RoomVisual'
@@ -18,6 +20,12 @@ function readGuests(value) {
 export default function CheckoutPage() {
   const { roomId } = useParams()
   const [searchParams] = useSearchParams()
+  const { user } = useAuth()
+  return <CheckoutForm key={JSON.stringify([user?.id,roomId,searchParams.toString()])}
+    roomId={roomId} searchParams={searchParams} user={user} />
+}
+
+function CheckoutForm({ roomId, searchParams, user }) {
   const defaults = getDefaultStayRange()
   const paramsKey = searchParams.toString()
   const stay = useMemo(() => ({
@@ -35,7 +43,6 @@ export default function CheckoutPage() {
   const intentRef = useRef(null)
   const inFlightRef = useRef(false)
   const loadRequestRef = useRef(0)
-  const { user } = useAuth()
   const navigate = useNavigate()
 
   const bookingIntent = useMemo(() => ({
@@ -45,7 +52,28 @@ export default function CheckoutPage() {
     guests: stay.guests,
     ...(isMockMode && specialRequests.trim() ? { specialRequests: specialRequests.trim() } : {}),
   }), [roomId, stay.checkIn, stay.checkOut, stay.guests, specialRequests])
-  intentRef.current = createIdempotencyIntent(intentRef.current, bookingIntent)
+  const storageKey = pendingBookingKey(user?.id, { roomId, ...stay })
+  const [pending,setPending] = useState(() => api.promotions ? readPendingBooking(storageKey) : null)
+  const [offer,setOffer] = useState({ selection:null, quote:null, loading:Boolean(api.promotions) })
+  const quoteGeneration = useRef(0)
+
+  const refreshQuote = useCallback(async (selection, replace = false) => {
+    const generation = ++quoteGeneration.current
+    setOffer((current) => ({ ...current, loading:true, error:null, ...(replace && {quote:null,selection}) }))
+    try {
+      const quote = await api.promotions.quote({ ...bookingIntent, ...selection })
+      if (generation === quoteGeneration.current) setOffer({ selection,quote,loading:false })
+    } catch (cause) {
+      if (generation === quoteGeneration.current) {
+        setOffer((current) => ({ ...current, loading:false, error:getErrorMessage(cause) }))
+      }
+    }
+  }, [bookingIntent])
+
+  useEffect(() => {
+    if (api.promotions && !readPendingBooking(storageKey)) void refreshQuote(null)
+    return () => { quoteGeneration.current += 1 }
+  }, [refreshQuote,storageKey])
 
   const loadRoom = useCallback(async () => {
     const requestId = ++loadRequestRef.current
@@ -75,16 +103,16 @@ export default function CheckoutPage() {
 
   const submit = async (event) => {
     event.preventDefault()
-    if (inFlightRef.current) return
+    if (inFlightRef.current || (api.promotions && !pending && (offer.loading || !offer.quote))) return
 
-    const nextErrors = validateStay({
+    const nextErrors = pending ? {} : validateStay({
       ...stay,
       maxGuests: Math.min(Number(room.capacity) || 20, 20),
     })
-    if (room.stay?.available === false || room.isBookable === false) {
+    if (!pending && (room.stay?.available === false || room.isBookable === false)) {
       nextErrors.availability = 'Phòng không còn trống trong khoảng ngày đã chọn.'
     }
-    if (!acceptPolicy) nextErrors.policy = 'Bạn cần xác nhận thông tin và chính sách hủy.'
+    if (!pending && !acceptPolicy) nextErrors.policy = 'Bạn cần xác nhận thông tin và chính sách hủy.'
     setFieldErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
 
@@ -92,13 +120,40 @@ export default function CheckoutPage() {
     setRequestStatus('submitting')
     setError('')
     try {
-      const booking = await api.bookings.create(bookingIntent, {
-        idempotencyKey: intentRef.current.key,
-      })
+      const payload = pending?.payload ?? {
+        ...bookingIntent, ...offer.selection,
+        ...(offer.quote && {priceConfirmation:offer.quote.priceConfirmation}),
+      }
+      intentRef.current = pending?.intent ?? createIdempotencyIntent(intentRef.current,payload)
+      if (api.promotions && !pending) {
+        const saved = { payload,intent:intentRef.current,quote:offer.quote }
+        try {
+          savePendingBooking(storageKey,saved)
+        } catch {
+          setRequestStatus('error')
+          setError('Trình duyệt chưa lưu được yêu cầu đặt phòng để gửi lại an toàn.')
+          return
+        }
+        setPending(saved)
+      }
+      const booking = await api.bookings.create(payload,{idempotencyKey:intentRef.current.key})
+      if (api.promotions) clearPendingBooking(storageKey)
       setRequestStatus('success')
       navigate(`/booking/success/${booking.id}`, { replace: true, state: { booking } })
     } catch (submitError) {
-      setRequestStatus(bookingSubmissionState(submitError))
+      if (api.promotions && submitError.status >= 400 && submitError.status < 500 && ![401,403].includes(submitError.status)) {
+        clearPendingBooking(storageKey)
+        setPending(null)
+      }
+      if (api.promotions && submitError.code === 'PRICE_CHANGED') {
+        setRequestStatus('price-changed')
+        setAcceptPolicy(false)
+        void refreshQuote(offer.selection ?? (pending?.payload.voucherCode ? {voucherCode:pending.payload.voucherCode}
+          : pending?.payload.promotionId ? {promotionId:pending.payload.promotionId} : null),true)
+      } else {
+        setRequestStatus(api.promotions && (submitError.status >= 500 || submitError.code === 'INVALID_RESPONSE')
+          ? 'uncertain' : bookingSubmissionState(submitError))
+      }
       setError(getErrorMessage(submitError))
     } finally {
       inFlightRef.current = false
@@ -106,12 +161,25 @@ export default function CheckoutPage() {
   }
 
   if (status === 'loading') return <div className="page-state-wrap"><LoadingState label="Đang chuẩn bị thông tin đặt phòng…" /></div>
+  if (status === 'error' && !room && pending) {
+    return <section className="section"><div className="container promotions-page">
+      <h1>Đối chiếu yêu cầu đặt phòng</h1>
+      <p>Yêu cầu trước vẫn được lưu. Bạn có thể đối chiếu bằng cách gửi lại cùng nội dung.</p>
+      {error && <p role="alert">{error}</p>}
+      <form onSubmit={submit}>
+        <button className="button button--copper" disabled={requestStatus==='submitting'}>Gửi lại cùng yêu cầu</button>
+      </form>
+    </div></section>
+  }
   if (status === 'error' && !room) return <div className="page-state-wrap"><ErrorState message={error} onRetry={loadRoom} /></div>
 
   const query = new URLSearchParams({ ...stay, guests: String(stay.guests) }).toString()
-  const estimatedTotal = room.stay?.totalPrice ?? calculateStayPrice(room, stay.checkIn, stay.checkOut).total
-  const hasSubmissionError = ['error', 'unavailable', 'key-reused', 'uncertain'].includes(requestStatus)
+  const quoted = pending?.quote ?? offer.quote
+  const estimatedTotal = quoted ? Number(quoted.pricing.finalAmount)
+    : room.stay?.totalPrice ?? calculateStayPrice(room, stay.checkIn, stay.checkOut).total
+  const hasSubmissionError = ['error', 'unavailable', 'key-reused', 'uncertain', 'price-changed'].includes(requestStatus)
   const errorTitle = {
+    'price-changed': 'Cần xác nhận lại giá phòng',
     unavailable: 'Phòng không còn trống',
     'key-reused': 'Yêu cầu không khớp khóa xác nhận',
     uncertain: 'Chưa xác định kết quả đặt phòng',
@@ -139,6 +207,8 @@ export default function CheckoutPage() {
             </div>
           </div>
 
+          {api.promotions && <CheckoutOffers state={pending ? {...offer,quote:quoted,loading:false} : offer}
+            locked={Boolean(pending) || requestStatus==='submitting'} apply={refreshQuote} />}
           <form onSubmit={submit} noValidate>
             <div className="checkout-section">
               <h2>Yêu cầu thêm</h2>
@@ -176,10 +246,11 @@ export default function CheckoutPage() {
             </label>
             <FieldError>{fieldErrors.policy}</FieldError>
 
-            <button className="button button--copper button--full checkout-submit" type="submit" disabled={requestStatus === 'submitting' || room.stay?.available === false}>
-              {requestStatus === 'submitting' ? 'Đang xác nhận…' : <>Xác nhận đặt phòng · {formatCurrency(estimatedTotal)}</>}
+            <button className="button button--copper button--full checkout-submit" type="submit" disabled={requestStatus === 'submitting' || (!pending &&
+              (room.stay?.available === false || (api.promotions && (offer.loading || !offer.quote))))}>
+              {requestStatus === 'submitting' ? 'Đang xác nhận…' : pending ? 'Gửi lại cùng yêu cầu' : <>Xác nhận đặt phòng · {formatCurrency(estimatedTotal)}</>}
             </button>
-            <p className="secure-note"><ShieldCheck size={16} /> Chưa tích hợp thanh toán; giá cuối cùng lấy từ booking backend trả về.</p>
+            <p className="secure-note"><ShieldCheck size={16} /> Giá cuối cùng do Booking Service xác nhận. Thanh toán ở bước tiếp theo dùng MOCK.</p>
           </form>
         </section>
 
@@ -190,7 +261,7 @@ export default function CheckoutPage() {
             <h2>{room.name}</h2>
             <p>{room.bed || 'Loại giường đang cập nhật'} · {room.capacity} khách</p>
           </div>
-          <PriceSummary room={room} checkIn={stay.checkIn} checkOut={stay.checkOut} />
+          <PriceSummary quote={quoted} room={room} checkIn={stay.checkIn} checkOut={stay.checkOut} />
         </aside>
       </div>
     </div>

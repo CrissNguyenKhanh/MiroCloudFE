@@ -14,6 +14,14 @@ function validReconciliation(room) {
     && room.netPaidAmount === room.paidAmount;
 }
 
+function validDiscount(room) {
+  const fields=["originalRoomAmount","discountAmount","finalRoomAmount"];
+  if (!fields.some((field)=>Object.hasOwn(room,field))) return true;
+  return fields.every((field)=>money(room[field])) && room.discountAmount>0
+    && room.originalRoomAmount-room.discountAmount===room.finalRoomAmount
+    && room.finalRoomAmount===room.bookedAmount;
+}
+
 function validItem(item) {
   return typeof item?.id === "string" && uuid.test(item.id) && typeof item.serviceName === "string"
     && item.serviceName.trim() && Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 10
@@ -24,7 +32,7 @@ function readSummary(response, bookingId) {
   const summary = fromApi(response?.data);
   const { currency, room, services, totals } = summary ?? {};
   if (typeof summary?.bookingId !== "string" || summary.bookingId.toLowerCase() !== bookingId.toLowerCase() || currency !== "VND"
-      || !amounts(room) || !validReconciliation(room) || !money(room.bookedAmount) || !["PAID", "UNPAID", "NOT_DUE"].includes(room.status)
+      || !amounts(room) || !validReconciliation(room) || !validDiscount(room) || !money(room.bookedAmount) || !["PAID", "UNPAID", "NOT_DUE"].includes(room.status)
       || !amounts(services) || services.paidAmount !== 0 || !["UNPAID", "NOT_DUE"].includes(services.status)
       || !Array.isArray(services.items) || !services.items.every(validItem) || !amounts(totals)) {
     throw new ApiError("Máy chủ trả về tổng kết chi phí không hợp lệ.", { code: "INVALID_RESPONSE" });
