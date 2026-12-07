@@ -1,4 +1,4 @@
-import { fromApi, toApi } from './mapping'
+import { fromApi } from './mapping'
 
 export function createOperationsHttpApi(request) {
   return {
@@ -38,16 +38,16 @@ export function createOperationsHttpApi(request) {
       return Array.isArray(result) ? result.map(fromApi) : []
     },
     async createHousekeepingTask(payload = {}) {
-      return fromApi(await request('/api/v1/operations/housekeeping/tasks', { method: 'POST', body: toApi(payload) }))
+      return fromApi(await request('/api/v1/operations/housekeeping/tasks', { method: 'POST', body: payload }))
     },
     async assignHousekeepingTask(taskId, payload = {}) {
       return fromApi(await request(`/api/v1/operations/housekeeping/tasks/${encodeURIComponent(taskId)}/assign`, {
-        method: 'PATCH', body: toApi(payload),
+        method: 'PATCH', body: payload,
       }))
     },
     async updateHousekeepingTaskStatus(taskId, payload = {}) {
       return fromApi(await request(`/api/v1/operations/housekeeping/tasks/${encodeURIComponent(taskId)}/status`, {
-        method: 'PATCH', body: toApi(payload),
+        method: 'PATCH', body: payload,
       }))
     },
     async getOperationRooms(params = {}) {
@@ -70,11 +70,11 @@ export function createOperationsHttpApi(request) {
       return Array.isArray(result) ? result.map(fromApi) : []
     },
     async checkInStay(payload = {}) {
-      return fromApi(await request('/api/v1/operations/check-in', { method: 'POST', body: toApi(payload) }))
+      return fromApi(await request('/api/v1/operations/check-in', { method: 'POST', body: payload }))
     },
     async checkOutStay(stayId, payload = {}) {
       return fromApi(await request(`/api/v1/operations/stays/${encodeURIComponent(stayId)}/check-out`, {
-        method: 'POST', body: toApi(payload),
+        method: 'POST', body: payload,
       }))
     },
     async getOperationsStays(params = {}) {
