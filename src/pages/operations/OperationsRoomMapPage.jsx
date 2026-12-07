@@ -74,7 +74,7 @@ export default function OperationsRoomMapPage() {
         {role !== 'HOUSEKEEPING' && room.bookingCode && <small>Mã booking: {room.bookingCode}</small>}
         {canUpdateHousekeeping && <div className="room-map__actions">
           <label>Vệ sinh<select aria-label={`Vệ sinh phòng ${room.roomNumber}`} disabled={updatingRoom === room.id} value={room.housekeepingStatus} onChange={(event) => updateStatus(room, { housekeepingStatus: event.target.value })}>{housekeepingStatuses.map((status) => <option key={status}>{status}</option>)}</select></label>
-          {canManageMaintenance ? <label>Bảo trì<select aria-label={`Bảo trì phòng ${room.roomNumber}`} disabled={updatingRoom === room.id} value={room.maintenanceStatus} onChange={(event) => updateStatus(room, { maintenanceStatus: event.target.value })}>{maintenanceStatuses.map((status) => <option key={status}>{status}</option>)}</select></label> : room.maintenanceStatus !== 'NEEDED' && <button className="button button--small button--outline" disabled={updatingRoom === room.id} onClick={() => updateStatus(room, { maintenanceStatus: 'NEEDED' })}>Báo bảo trì</button>}
+          {canManageMaintenance && <label>Bảo trì<select aria-label={`Bảo trì phòng ${room.roomNumber}`} disabled={updatingRoom === room.id} value={room.maintenanceStatus} onChange={(event) => updateStatus(room, { maintenanceStatus: event.target.value })}>{maintenanceStatuses.map((status) => <option key={status}>{status}</option>)}</select></label>}
         </div>}
       </article>)}</div>
     </section>)}

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, getErrorMessage } from '../../api'
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States'
+import { useAuth } from '../../contexts/AuthContext'
 import { useToast } from '../../contexts/ToastContext'
 import useDialogAccessibility from '../../hooks/useDialogAccessibility'
 
@@ -9,9 +10,11 @@ const taskPriorities = ['LOW', 'NORMAL', 'HIGH', 'URGENT']
 const taskStatuses = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']
 
 export default function OperationsHousekeepingManagerPage() {
+  const { user: currentUser } = useAuth()
   const { showToast } = useToast()
   const [tasks, setTasks] = useState([])
   const [rooms, setRooms] = useState([])
+  const [staffMembers, setStaffMembers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -44,11 +47,14 @@ export default function OperationsHousekeepingManagerPage() {
     if (current.assignedFilter === 'SPECIFIC' && current.assigneeSearch.trim()) params.assignedTo = current.assigneeSearch.trim()
     setLoading(true); setError('')
     try {
-      const [taskRows, roomResult] = await Promise.all([
+      const [taskRows, roomResult, usersResult] = await Promise.all([
         api.operations.getHousekeepingTasks(params), api.operations.getOperationRooms(),
+        api.identity?.adminListUsers?.().catch(() => null),
       ])
       if (requestId !== requestIdRef.current || queryKey !== filtersKeyRef.current) return
       setTasks(taskRows); setRooms(roomResult.rooms ?? [])
+      const apiStaff = (usersResult?.data ?? []).filter((item) => item.status === 'ACTIVE' && ['HOUSEKEEPING', 'MANAGER', 'ADMIN'].includes(String(item.role ?? '').toUpperCase()))
+      setStaffMembers(apiStaff)
     } catch (reason) {
       if (requestId === requestIdRef.current && queryKey === filtersKeyRef.current) {
         setError(getErrorMessage(reason, 'Không thể tải công việc buồng phòng.'))
@@ -62,6 +68,27 @@ export default function OperationsHousekeepingManagerPage() {
     load()
     return () => { requestIdRef.current += 1 }
   }, [assignedFilter, assigneeSearch, load, priority, status, taskType])
+
+  const staffOptions = useMemo(() => {
+    const byId = new Map()
+    for (const member of staffMembers) {
+      byId.set(member.id, { id: member.id, label: `${member.fullName || member.email} (${member.role})` })
+    }
+    if (currentUser?.id && !byId.has(currentUser.id)) {
+      byId.set(currentUser.id, { id: currentUser.id, label: `${currentUser.fullName || currentUser.email || 'Tôi'} (${currentUser.role})` })
+    }
+    for (const task of tasks) {
+      if (task.assignedTo && !byId.has(task.assignedTo)) {
+        byId.set(task.assignedTo, { id: task.assignedTo, label: `Nhân viên #${String(task.assignedTo).slice(0, 8)}` })
+      }
+    }
+    return [...byId.values()]
+  }, [currentUser, staffMembers, tasks])
+
+  const formatAssignee = (assignedTo) => {
+    if (!assignedTo) return 'Chưa phân công'
+    return staffOptions.find((item) => item.id === assignedTo)?.label ?? `Nhân viên #${String(assignedTo).slice(0, 8)}`
+  }
 
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }))
   const openCreate = () => {
@@ -108,21 +135,21 @@ export default function OperationsHousekeepingManagerPage() {
       <label>Trạng thái<select aria-label="Lọc trạng thái nhiệm vụ" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Tất cả</option>{taskStatuses.map((value) => <option key={value}>{value}</option>)}</select></label>
       <label>Loại công việc<select aria-label="Lọc loại công việc" value={taskType} onChange={(event) => setTaskType(event.target.value)}><option value="">Tất cả</option>{taskTypes.map((value) => <option key={value}>{value}</option>)}</select></label>
       <label>Ưu tiên<select aria-label="Lọc độ ưu tiên" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="">Tất cả</option>{taskPriorities.map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label>Người được giao<select aria-label="Lọc người được giao" value={assignedFilter} onChange={(event) => setAssignedFilter(event.target.value)}><option value="ALL">Tất cả</option><option value="UNASSIGNED">Chưa phân công</option><option value="SPECIFIC">Mã nhân viên</option></select></label>
-      {assignedFilter === 'SPECIFIC' && <label>Mã nhân viên<input aria-label="Mã nhân viên được giao" value={assigneeSearch} onChange={(event) => setAssigneeSearch(event.target.value)} /></label>}
+      <label>Người được giao<select aria-label="Lọc người được giao" value={assignedFilter} onChange={(event) => setAssignedFilter(event.target.value)}><option value="ALL">Tất cả</option><option value="UNASSIGNED">Chưa phân công</option><option value="SPECIFIC">Chọn nhân viên</option></select></label>
+      {assignedFilter === 'SPECIFIC' && <label>Nhân viên<select aria-label="Nhân viên được giao" value={assigneeSearch} onChange={(event) => setAssigneeSearch(event.target.value)}><option value="">-- Chọn nhân viên --</option>{staffOptions.map((staff) => <option key={staff.id} value={staff.id}>{staff.label}</option>)}</select></label>}
     </section>
     {error && <ErrorState message={error} onRetry={load} />}
     {loading && <LoadingState label="Đang tải công việc buồng phòng…" />}
     {!loading && !error && tasks.length === 0 && <EmptyState title="Chưa có nhiệm vụ" message="Tạo nhiệm vụ mới hoặc thử thay đổi bộ lọc." />}
     {!loading && !error && tasks.length > 0 && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Phòng</th><th>Công việc</th><th>Ưu tiên</th><th>Người phụ trách</th><th>Hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-      {tasks.map((task) => <tr key={task.id}><td>{task.roomNumber} · {task.roomName} · tầng {task.floor ?? '—'}</td><td>{task.taskType}</td><td>{task.priority}</td><td>{task.assignedTo || 'Chưa phân công'}</td><td>{task.dueAt ? new Date(task.dueAt).toLocaleString('vi-VN') : '—'}</td><td>{task.status}</td><td className="operations-housekeeping__actions">{['PENDING', 'IN_PROGRESS'].includes(task.status) && <><button className="button button--small button--outline" type="button" disabled={busy} onClick={() => openAssign(task)}>Phân công</button><button className="button button--small button--danger" type="button" disabled={busy} onClick={() => cancelTask(task)}>Hủy</button></>}</td></tr>)}
+      {tasks.map((task) => <tr key={task.id}><td>{task.roomNumber} · {task.roomName} · tầng {task.floor ?? '—'}</td><td>{task.taskType}</td><td>{task.priority}</td><td>{formatAssignee(task.assignedTo)}</td><td>{task.dueAt ? new Date(task.dueAt).toLocaleString('vi-VN') : '—'}</td><td>{task.status}</td><td className="operations-housekeeping__actions">{['PENDING', 'IN_PROGRESS'].includes(task.status) && <><button className="button button--small button--outline" type="button" disabled={busy} onClick={() => openAssign(task)}>Phân công</button><button className="button button--small button--danger" type="button" disabled={busy} onClick={() => cancelTask(task)}>Hủy</button></>}</td></tr>)}
     </tbody></table></div>}
     {modal && <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setModal('') }}><section ref={dialogRef} tabIndex={-1} className="operations-detail operations-housekeeping__dialog" role="dialog" aria-modal="true" aria-labelledby="housekeeping-task-dialog-title"><button className="operations-detail__close" type="button" disabled={busy} onClick={() => setModal('')} aria-label="Đóng biểu mẫu">×</button><span className="eyebrow">BUỒNG PHÒNG</span><h2 id="housekeeping-task-dialog-title">{modal === 'create' ? 'Tạo nhiệm vụ' : `Phân công ${editingTask?.roomNumber}`}</h2><form onSubmit={saveTask} className="operations-housekeeping__form">
       {modal === 'create' && <label>Phòng<select required value={form.roomId} onChange={(event) => updateForm('roomId', event.target.value)}><option value="">Chọn phòng</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.roomNumber} · {room.name}</option>)}</select></label>}
       {modal === 'create' && <label>Loại công việc<select value={form.taskType} onChange={(event) => updateForm('taskType', event.target.value)}>{taskTypes.map((value) => <option key={value}>{value}</option>)}</select></label>}
       {modal === 'create' && <label>Hạn hoàn thành<input type="datetime-local" value={form.dueAt} onChange={(event) => updateForm('dueAt', event.target.value)} /></label>}
       <label>Độ ưu tiên<select value={form.priority} onChange={(event) => updateForm('priority', event.target.value)}>{taskPriorities.map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label>Mã nhân viên phụ trách<input value={form.assignedTo} onChange={(event) => updateForm('assignedTo', event.target.value)} placeholder="Để trống nếu chưa phân công" /></label>
+      <label>Nhân viên phụ trách<select aria-label="Chọn nhân viên phụ trách" value={form.assignedTo} onChange={(event) => updateForm('assignedTo', event.target.value)}><option value="">Chưa phân công</option>{staffOptions.map((staff) => <option key={staff.id} value={staff.id}>{staff.label}</option>)}</select></label>
       {modal === 'create' && <label>Ghi chú<textarea value={form.notes} onChange={(event) => updateForm('notes', event.target.value)} rows={3} /></label>}
       <div className="operations-detail__actions"><button className="button button--outline" type="button" disabled={busy} onClick={() => setModal('')}>Đóng</button><button className="button button--primary" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : modal === 'create' ? 'Tạo nhiệm vụ' : 'Lưu phân công'}</button></div>
     </form></section></div>}

@@ -60,7 +60,7 @@ export default function OperationsMaintenancePage() {
   }
   if (!roles.includes(role)) return <Navigate to="/forbidden" replace />
   return <div className="admin-page operations-maintenance">
-    <div className="admin-page__header"><div><span className="eyebrow">HOTEL OPERATIONS</span><h1>Bảo trì phòng</h1><p>Ghi nhận sự cố và đồng bộ thời gian khóa phòng với lịch đặt.</p></div><button className="button button--primary" type="button" onClick={openForm}>Báo bảo trì</button></div>
+    <div className="admin-page__header"><div><span className="eyebrow">HOTEL OPERATIONS</span><h1>Bảo trì phòng</h1><p>Ghi nhận sự cố và đồng bộ thời gian khóa phòng với lịch đặt.</p></div>{managers.includes(role) && <button className="button button--primary" type="button" onClick={openForm}>Báo bảo trì</button>}</div>
     <section className="operations-front-desk__filters"><label>Trạng thái<select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tất cả</option>{statuses.map((value) => <option key={value}>{value}</option>)}</select></label><label>Ưu tiên<select value={priority} onChange={(e) => setPriority(e.target.value)}><option value="">Tất cả</option>{priorities.map((value) => <option key={value}>{value}</option>)}</select></label></section>
     {error && <ErrorState message={error} onRetry={load} />}{loading && <LoadingState label="Đang tải yêu cầu bảo trì…" />}
     {!loading && !error && rows.length === 0 && <EmptyState title="Chưa có yêu cầu bảo trì" message="Các sự cố phòng sẽ xuất hiện tại đây." />}
