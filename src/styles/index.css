@@ -4706,6 +4706,12 @@ textarea:focus-visible {
 .operations-front-desk__checkbox { display: flex !important; min-height: 40px; align-items: center; gap: 8px !important; color: var(--navy-800) !important; }
 .operations-front-desk__checkbox input { width: 17px; height: 17px; accent-color: var(--navy-800); }
 .operations-front-desk__table td { vertical-align: middle; }
+.operations-check-in { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0 0 18px; padding: 14px; border: 1px solid #ded8cc; border-radius: 12px; background: #fffdf9; }
+.operations-check-in label { flex-basis: 100%; color: var(--navy-800); font-size: .8rem; font-weight: 750; }
+.operations-check-in input { min-width: min(360px, 100%); min-height: 40px; border: 1px solid #d9d3c6; border-radius: 8px; padding: 8px 10px; }
+.operations-front-desk__actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.operations-detail__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.operations-checkout-notice { padding: 10px 14px; border-radius: 8px; background: #eaf4ed; color: #24533a; }
 .operations-ready,.operations-overdue { display: inline-flex; border-radius: 99px; background: #e4f2ec; padding: 5px 8px; color: #2b6b55; font-size: .67rem; font-weight: 800; }
 .operations-ready--dirty,.operations-ready--needed,.operations-overdue { background: #fff0ed; color: #93483f; }
 .operations-ready--cleaning,.operations-ready--in_progress { background: #fff4de; color: #805c25; }

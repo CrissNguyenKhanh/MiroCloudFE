@@ -33,5 +33,17 @@ export function createOperationsHttpApi(request) {
       const result = await request('/api/v1/operations/departures', { query: params })
       return Array.isArray(result) ? result.map(fromApi) : []
     },
+    async checkInStay(payload = {}) {
+      return fromApi(await request('/api/v1/operations/check-in', { method: 'POST', body: toApi(payload) }))
+    },
+    async checkOutStay(stayId, payload = {}) {
+      return fromApi(await request(`/api/v1/operations/stays/${encodeURIComponent(stayId)}/check-out`, {
+        method: 'POST', body: toApi(payload),
+      }))
+    },
+    async getOperationsStays(params = {}) {
+      const result = await request('/api/v1/operations/stays', { query: params })
+      return Array.isArray(result) ? result.map(fromApi) : []
+    },
   }
 }

@@ -7,15 +7,16 @@ import OperationsDashboardPage from './OperationsDashboardPage'
 import OperationsRoomMapPage from './OperationsRoomMapPage'
 import OperationsCalendarPage from './OperationsCalendarPage'
 import OperationsFrontDeskPage from './OperationsFrontDeskPage'
+import OperationsStaysPage from './OperationsStaysPage'
 import { addDays, todayISO } from '../../utils/date'
 
 const mocks = vi.hoisted(() => ({
   auth: { isAuthenticated: true, isOperationsStaff: true, isInitializing: false, restoreError: '', retrySession: vi.fn(), user: { id: 'staff-1', role: 'RECEPTIONIST', fullName: 'Test Staff' }, logout: vi.fn() },
-  showToast: vi.fn(), overview: vi.fn(), tasks: vi.fn(), update: vi.fn(), rooms: vi.fn(), roomUpdate: vi.fn(), calendar: vi.fn(), arrivals: vi.fn(), departures: vi.fn(),
+  showToast: vi.fn(), overview: vi.fn(), tasks: vi.fn(), update: vi.fn(), rooms: vi.fn(), roomUpdate: vi.fn(), calendar: vi.fn(), arrivals: vi.fn(), departures: vi.fn(), checkIn: vi.fn(), checkOut: vi.fn(), stays: vi.fn(),
 }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => mocks.auth }))
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
-vi.mock('../../api', () => ({ api: { operations: { getReceptionOverview: mocks.overview, getHousekeepingTasks: mocks.tasks, updateHousekeepingTaskStatus: mocks.update, getOperationRooms: mocks.rooms, updateRoomOperationStatus: mocks.roomUpdate, getOperationsCalendar: mocks.calendar, getOperationsArrivals: mocks.arrivals, getOperationsDepartures: mocks.departures } }, getErrorMessage: (error) => error.message }))
+vi.mock('../../api', () => ({ api: { operations: { getReceptionOverview: mocks.overview, getHousekeepingTasks: mocks.tasks, updateHousekeepingTaskStatus: mocks.update, getOperationRooms: mocks.rooms, updateRoomOperationStatus: mocks.roomUpdate, getOperationsCalendar: mocks.calendar, getOperationsArrivals: mocks.arrivals, getOperationsDepartures: mocks.departures, checkInStay: mocks.checkIn, checkOutStay: mocks.checkOut, getOperationsStays: mocks.stays } }, getErrorMessage: (error) => error.message }))
 
 function tree(path = '/operations', content = <OperationsDashboardPage />) {
   return <MemoryRouter initialEntries={[path]}><Routes>
@@ -24,6 +25,7 @@ function tree(path = '/operations', content = <OperationsDashboardPage />) {
       <Route path="rooms" element={<OperationsRoomMapPage />} />
       <Route path="calendar" element={<OperationsCalendarPage />} />
       <Route path="front-desk" element={<OperationsFrontDeskPage />} />
+      <Route path="stays" element={<OperationsStaysPage />} />
     </Route>
     <Route path="/login" element={<p>Login page</p>} /><Route path="/forbidden" element={<p>Forbidden page</p>} />
   </Routes></MemoryRouter>
@@ -51,7 +53,10 @@ describe('Operations portal', () => {
         bookings: [{ bookingId: 'booking-1', bookingCode: 'BK-101', checkInDate: addDays(todayISO(), 1), checkOutDate: addDays(todayISO(), 3), guests: 2, stayStatus: 'NOT_CHECKED_IN' }] }],
     })
     mocks.arrivals.mockReset().mockResolvedValue([{ bookingId: 'booking-1', bookingCode: 'BK-101', roomNumber: '101', roomName: 'Garden', floor: 1, checkInDate: todayISO(), checkOutDate: addDays(todayISO(), 2), guests: 2, stayId: null, stayStatus: null, housekeepingStatus: 'CLEAN', maintenanceStatus: 'NONE' }])
-    mocks.departures.mockReset().mockResolvedValue([{ stayId: 'stay-1', bookingId: 'booking-2', bookingCode: 'BK-201', roomNumber: '201', roomName: 'River View', floor: 2, checkInDate: addDays(todayISO(), -2), checkOutDate: addDays(todayISO(), -1), checkedInAt: `${addDays(todayISO(), -2)}T14:00:00+07:00`, guests: 2, isOverdue: true }])
+    mocks.departures.mockReset().mockResolvedValue([{ stayId: 'stay-1', bookingId: 'booking-2', bookingCode: 'BK-201', roomNumber: '201', roomName: 'River View', floor: 2, checkInDate: addDays(todayISO(), -2), checkOutDate: addDays(todayISO(), -1), checkedInAt: `${addDays(todayISO(), -2)}T14:00:00+07:00`, guests: 2, totalPrice: 3200000, isOverdue: true }])
+    mocks.checkIn.mockReset().mockResolvedValue({ stay: { id: 'stay-new', status: 'CHECKED_IN' }, bookingCode: 'BK-DEMO-101', roomNumber: '101', roomName: 'Deluxe Garden' })
+    mocks.checkOut.mockReset().mockResolvedValue({ stay: { status: 'CHECKED_OUT' }, housekeepingTask: { id: 'clean-task-1' }, totalPrice: 2400000 })
+    mocks.stays.mockReset().mockResolvedValue([])
     mocks.showToast.mockReset()
   })
 
@@ -66,10 +71,10 @@ describe('Operations portal', () => {
   })
 
   it.each([
-    ['RECEPTIONIST', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng']],
+    ['RECEPTIONIST', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng', 'Khách đang lưu trú']],
     ['HOUSEKEEPING', ['Sơ đồ phòng', 'Nhiệm vụ buồng phòng']],
-    ['MANAGER', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng', 'Nhiệm vụ buồng phòng']],
-    ['ADMIN', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng', 'Nhiệm vụ buồng phòng']],
+    ['MANAGER', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng', 'Khách đang lưu trú', 'Nhiệm vụ buồng phòng']],
+    ['ADMIN', ['Sơ đồ phòng', 'Tổng quan lễ tân', 'Lịch đặt phòng', 'Khách đến & trả phòng', 'Khách đang lưu trú', 'Nhiệm vụ buồng phòng']],
   ])('shows the shared sidebar links for %s', (role, labels) => {
     mocks.auth.user = { ...mocks.auth.user, role }
     render(tree('/operations', <p>Portal content</p>))
@@ -208,5 +213,44 @@ describe('Operations portal', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(detailTrigger).toHaveFocus()
+  })
+
+  it('checks in using a scanned booking QR value', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'RECEPTIONIST' }
+    render(tree('/operations/front-desk'))
+    await screen.findByText('BK-101')
+    fireEvent.change(screen.getByLabelText('Check-in bằng mã booking / QR'), { target: { value: 'CLOUDSTAY:BK-DEMO-101' } })
+    fireEvent.submit(screen.getByLabelText('Check-in bằng mã booking / QR').closest('form'))
+    await waitFor(() => expect(mocks.checkIn).toHaveBeenCalledWith({ qrCode: 'CLOUDSTAY:BK-DEMO-101' }))
+    expect(mocks.showToast).toHaveBeenCalledWith('Đã check-in khách.')
+  })
+
+  it('confirms check-out, calls the API, closes the modal and reports the cleaning task', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'MANAGER' }
+    render(tree('/operations/front-desk'))
+    fireEvent.click(screen.getByRole('tab', { name: 'Khách sắp trả phòng (N06)' }))
+    const row = await screen.findByText('BK-201').then((node) => node.closest('tr'))
+    fireEvent.click(within(row).getByRole('button', { name: 'Check-out' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('3.200.000')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận check-out' }))
+    await waitFor(() => expect(mocks.checkOut).toHaveBeenCalledWith('stay-1', {}))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByText(/Đã check-out BK-201; đã tạo nhiệm vụ dọn phòng clean-task-1/)).toBeInTheDocument()
+  })
+
+  it('shows and filters stays, and blocks housekeeping from the stays page', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'RECEPTIONIST' }
+    mocks.stays.mockResolvedValue([{ stayId: 'stay-active', status: 'CHECKED_IN', bookingCode: 'CS-101', roomNumber: '101', roomName: 'Garden', floor: 1,
+      checkInDate: todayISO(), checkOutDate: addDays(todayISO(), 2), guests: 2, checkedInAt: `${todayISO()}T09:00:00Z`, totalPrice: 2400000 }])
+    render(tree('/operations/stays'))
+    expect(await screen.findByText('CS-101')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Lọc trạng thái lưu trú'), { target: { value: 'ALL' } })
+    await waitFor(() => expect(mocks.stays).toHaveBeenLastCalledWith({ status: 'ALL' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('CS-101')
+    mocks.auth.user = { ...mocks.auth.user, role: 'HOUSEKEEPING' }
+    render(tree('/operations/stays'))
+    expect(screen.getByText('Forbidden page')).toBeInTheDocument()
   })
 })

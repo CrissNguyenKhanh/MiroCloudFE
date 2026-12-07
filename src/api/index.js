@@ -19,6 +19,29 @@ const mockOperationRooms = [
   { id: 'mock-room-201', roomNumber: '201', name: 'River View', roomType: 'deluxe', floor: 2, capacity: 2, status: 'ACTIVE', housekeepingStatus: 'CLEANING', maintenanceStatus: 'NONE', occupancyStatus: 'OCCUPIED' },
   { id: 'mock-room-301', roomNumber: '301', name: 'Family Haven', roomType: 'family', floor: 3, capacity: 4, status: 'INACTIVE', housekeepingStatus: 'INSPECTED', maintenanceStatus: 'IN_PROGRESS', occupancyStatus: 'VACANT' },
 ]
+const mockStayBookings = [
+  { bookingId: 'mock-booking-101', bookingCode: 'BK-DEMO-101', roomId: 'mock-room-101', roomNumber: '101', roomName: 'Deluxe Garden', floor: 1, checkInOffset: 0, checkOutOffset: 2, guests: 2, totalPrice: 2400000 },
+  { bookingId: 'mock-booking-102', bookingCode: 'BK-DEMO-102', roomId: 'mock-room-102', roomNumber: '102', roomName: 'Cloud Suite', floor: 1, checkInOffset: 0, checkOutOffset: 3, guests: 1, totalPrice: 1800000 },
+  { bookingId: 'mock-booking-201', bookingCode: 'BK-DEMO-201', roomId: 'mock-room-201', roomNumber: '201', roomName: 'River View', floor: 2, checkInOffset: -2, checkOutOffset: 0, guests: 2, totalPrice: 3200000 },
+  { bookingId: 'mock-booking-301', bookingCode: 'BK-DEMO-301', roomId: 'mock-room-301', roomNumber: '301', roomName: 'Family Haven', floor: 3, checkInOffset: -4, checkOutOffset: -1, guests: 4, totalPrice: 5200000 },
+]
+const mockStayRecords = [
+  { id: 'mock-stay-102', bookingId: 'mock-booking-102', roomId: 'mock-room-102', status: 'CHECKED_IN', checkedInAt: new Date().toISOString(), checkedOutAt: null, notes: '' },
+  { id: 'mock-stay-201', bookingId: 'mock-booking-201', roomId: 'mock-room-201', status: 'CHECKED_IN', checkedInAt: new Date().toISOString(), checkedOutAt: null, notes: '' },
+  { id: 'mock-stay-301', bookingId: 'mock-booking-301', roomId: 'mock-room-301', status: 'CHECKED_IN', checkedInAt: new Date().toISOString(), checkedOutAt: null, notes: '' },
+]
+const initialMockOperationsState = structuredClone({ tasks: mockOperationsTasks, rooms: mockOperationRooms, stays: mockStayRecords })
+const mockDateForBooking = (booking, offset, baseDate = todayISO()) => addDays(baseDate, offset)
+const mockStayListingRow = (stay, baseDate = todayISO()) => {
+  const booking = mockStayBookings.find((item) => item.bookingId === stay.bookingId)
+  const room = mockOperationRooms.find((item) => item.id === stay.roomId)
+  return { stayId: stay.id, status: stay.status, bookingId: booking.bookingId, bookingCode: booking.bookingCode,
+    roomId: room.id, roomNumber: room.roomNumber, roomName: room.name, floor: room.floor,
+    checkInDate: mockDateForBooking(booking, booking.checkInOffset, baseDate),
+    checkOutDate: mockDateForBooking(booking, booking.checkOutOffset, baseDate), guests: booking.guests,
+    checkedInAt: stay.checkedInAt, checkedOutAt: stay.checkedOutAt, notes: stay.notes,
+    totalPrice: booking.totalPrice }
+}
 if (isMockMode) api.operations = {
   async getReceptionOverview(params = {}) {
     const date = params.date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
@@ -80,26 +103,71 @@ if (isMockMode) api.operations = {
   async getOperationsArrivals(params = {}) {
     const date = params.date ?? todayISO()
     const search = String(params.search ?? '').toLowerCase()
-    const rows = [
-      { bookingId: 'mock-booking-101', bookingCode: 'BK-DEMO-101', roomId: 'mock-room-101', roomNumber: '101', roomName: 'Deluxe Garden', floor: 1, checkInDate: date, checkOutDate: addDays(date, 2), guests: 2, stayId: null, stayStatus: null, housekeepingStatus: 'CLEAN', maintenanceStatus: 'NONE' },
-      { bookingId: 'mock-booking-102', bookingCode: 'BK-DEMO-102', roomId: 'mock-room-102', roomNumber: '102', roomName: 'Cloud Suite', floor: 1, checkInDate: date, checkOutDate: addDays(date, 3), guests: 1, stayId: 'mock-stay-102', stayStatus: 'CHECKED_IN', housekeepingStatus: 'DIRTY', maintenanceStatus: 'NEEDED' },
-    ].filter((row) => (!search || row.bookingCode.toLowerCase().includes(search) || row.roomNumber.toLowerCase().includes(search)) &&
-      (params.status === undefined || params.status === 'ALL' || (params.status === 'CHECKED_IN' ? row.stayStatus === 'CHECKED_IN' : row.stayStatus !== 'CHECKED_IN')))
+    const rows = mockStayBookings.map((booking) => {
+      const stay = [...mockStayRecords].reverse().find((item) => item.bookingId === booking.bookingId)
+      const room = mockOperationRooms.find((item) => item.id === booking.roomId)
+      return { bookingId: booking.bookingId, bookingCode: booking.bookingCode, roomId: booking.roomId,
+        roomNumber: booking.roomNumber, roomName: booking.roomName, floor: booking.floor,
+        checkInDate: mockDateForBooking(booking, booking.checkInOffset),
+        checkOutDate: mockDateForBooking(booking, booking.checkOutOffset), guests: booking.guests,
+        stayId: stay?.id ?? null, stayStatus: stay?.status ?? null,
+        housekeepingStatus: room.housekeepingStatus, maintenanceStatus: room.maintenanceStatus }
+    }).filter((row) => row.checkInDate === date &&
+      (!search || row.bookingCode.toLowerCase().includes(search) || row.roomNumber.toLowerCase().includes(search)) &&
+      (params.status === undefined || params.status === 'ALL' || (params.status === 'CHECKED_IN' ? row.stayStatus === 'CHECKED_IN' : !row.stayId)))
     return structuredClone(rows)
   },
   async getOperationsDepartures(params = {}) {
     const date = params.date ?? todayISO()
     const search = String(params.search ?? '').toLowerCase()
-    const rows = [
-      { stayId: 'mock-stay-201', bookingId: 'mock-booking-201', bookingCode: 'BK-DEMO-201', roomId: 'mock-room-201', roomNumber: '201', roomName: 'River View', floor: 2, checkInDate: addDays(date, -2), checkOutDate: date, checkedInAt: `${addDays(date, -2)}T14:00:00+07:00`, guests: 2, isOverdue: false },
-      { stayId: 'mock-stay-301', bookingId: 'mock-booking-301', bookingCode: 'BK-DEMO-301', roomId: 'mock-room-301', roomNumber: '301', roomName: 'Family Haven', floor: 3, checkInDate: addDays(date, -4), checkOutDate: addDays(date, -1), checkedInAt: `${addDays(date, -4)}T14:00:00+07:00`, guests: 4, isOverdue: true },
-    ].filter((row) => (!search || row.bookingCode.toLowerCase().includes(search) || row.roomNumber.toLowerCase().includes(search)) &&
+    const rows = mockStayRecords.filter((stay) => stay.status === 'CHECKED_IN').map((stay) => mockStayListingRow(stay))
+      .filter((row) => row.checkOutDate <= date)
+      .map((row) => ({ ...row, isOverdue: row.checkOutDate < date }))
+      .filter((row) => (!search || row.bookingCode.toLowerCase().includes(search) || row.roomNumber.toLowerCase().includes(search)) &&
       (params.overdueOnly !== true || row.isOverdue))
     return structuredClone(rows)
+  },
+  async checkInStay(payload = {}) {
+    const code = payload.bookingCode ?? String(payload.qrCode ?? '').replace(/^CLOUDSTAY:/i, '').trim()
+    const booking = mockStayBookings.find((item) => item.bookingId === payload.bookingId || item.bookingCode.toUpperCase() === code.toUpperCase())
+    if (!booking) throw new Error('Không tìm thấy booking.')
+    if (mockStayRecords.some((stay) => stay.bookingId === booking.bookingId)) throw new Error('Booking này đã có kỳ lưu trú.')
+    if (mockDateForBooking(booking, booking.checkInOffset) > todayISO() || mockDateForBooking(booking, booking.checkOutOffset) <= todayISO()) throw new Error('Booking nằm ngoài thời hạn check-in.')
+    const room = mockOperationRooms.find((item) => item.id === booking.roomId)
+    if (room.maintenanceStatus === 'IN_PROGRESS' || ['DIRTY', 'CLEANING'].includes(room.housekeepingStatus)) throw new Error('Phòng chưa sẵn sàng hoặc đang được bảo trì.')
+    const stay = { id: `mock-stay-${Date.now()}`, bookingId: booking.bookingId, roomId: booking.roomId,
+      status: 'CHECKED_IN', checkedInAt: new Date().toISOString(), checkedOutAt: null, notes: payload.notes ?? '' }
+    mockStayRecords.push(stay); room.occupancyStatus = 'OCCUPIED'
+    return structuredClone({ stay, bookingCode: booking.bookingCode, roomNumber: booking.roomNumber, roomName: booking.roomName })
+  },
+  async checkOutStay(stayId, payload = {}) {
+    const stay = mockStayRecords.find((item) => item.id === stayId)
+    if (!stay) throw new Error('Không tìm thấy kỳ lưu trú.')
+    if (stay.status !== 'CHECKED_IN') throw new Error('Kỳ lưu trú không ở trạng thái CHECKED_IN.')
+    stay.status = 'CHECKED_OUT'; stay.checkedOutAt = new Date().toISOString()
+    if (payload.notes !== undefined) stay.notes = payload.notes
+    const room = mockOperationRooms.find((item) => item.id === stay.roomId)
+    room.housekeepingStatus = 'DIRTY'; room.occupancyStatus = 'VACANT'
+    const housekeepingTask = { id: `mock-task-${Date.now()}`, roomId: room.id, roomNumber: room.roomNumber,
+      roomName: room.name, stayId: stay.id, taskType: 'CHECKOUT_CLEAN', priority: 'HIGH', status: 'PENDING',
+      createdBy: getApiSession().user?.id, createdAt: new Date().toISOString() }
+    mockOperationsTasks.push(housekeepingTask)
+    const booking = mockStayBookings.find((item) => item.bookingId === stay.bookingId)
+    return structuredClone({ stay, housekeepingTask, totalPrice: booking.totalPrice })
+  },
+  async getOperationsStays(params = {}) {
+    const search = String(params.search ?? '').toLowerCase()
+    return structuredClone(mockStayRecords.map((stay) => mockStayListingRow(stay)).filter((row) =>
+      (params.status === undefined || params.status === 'ALL' || row.status === params.status) &&
+      (params.floor === undefined || row.floor === Number(params.floor)) &&
+      (!search || row.bookingCode.toLowerCase().includes(search) || row.roomNumber.toLowerCase().includes(search))))
   },
 }
 
 export function resetMockDemo() {
+  mockOperationsTasks.splice(0, mockOperationsTasks.length, ...structuredClone(initialMockOperationsState.tasks))
+  mockOperationRooms.splice(0, mockOperationRooms.length, ...structuredClone(initialMockOperationsState.rooms))
+  mockStayRecords.splice(0, mockStayRecords.length, ...structuredClone(initialMockOperationsState.stays))
   return resetMockApi()
 }
 

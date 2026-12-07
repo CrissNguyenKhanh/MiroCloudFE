@@ -25,6 +25,7 @@ import OperationsRoomMapPage from "./pages/operations/OperationsRoomMapPage";
 import { LoadingState } from "./components/common/States";
 const OperationsCalendarPage = lazy(() => import("./pages/operations/OperationsCalendarPage"));
 const OperationsFrontDeskPage = lazy(() => import("./pages/operations/OperationsFrontDeskPage"));
+const OperationsStaysPage = lazy(() => import("./pages/operations/OperationsStaysPage"));
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import { AdminRoute, OperationsRoute, ProtectedRoute } from "./routes/ProtectedRoute";
@@ -90,6 +91,7 @@ export default function App() {
         <Route path="rooms" element={<OperationsRoomMapPage />} />
         <Route path="calendar" element={<Suspense fallback={<LoadingState label="Đang tải lịch…" />}><OperationsCalendarPage /></Suspense>} />
         <Route path="front-desk" element={<Suspense fallback={<LoadingState label="Đang tải danh sách…" />}><OperationsFrontDeskPage /></Suspense>} />
+        <Route path="stays" element={<Suspense fallback={<LoadingState label="Đang tải danh sách lưu trú…" />}><OperationsStaysPage /></Suspense>} />
       </Route>
       <Route
         path="admin"

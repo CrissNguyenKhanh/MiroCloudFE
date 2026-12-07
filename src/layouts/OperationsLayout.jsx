@@ -1,4 +1,4 @@
-import { BedDouble, BookOpenCheck, CalendarDays, ChevronLeft, ClipboardList, LayoutGrid, LogOut } from 'lucide-react'
+import { BedDouble, BookOpenCheck, CalendarDays, ChevronLeft, ClipboardList, LayoutGrid, LogOut, UsersRound } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import Brand from '../components/common/Brand'
 import { useAuth } from '../contexts/AuthContext'
@@ -22,6 +22,7 @@ export default function OperationsLayout() {
         {receptionRoles.includes(role) && <NavLink end to="/operations" className={linkClass}><BookOpenCheck /> Tổng quan lễ tân</NavLink>}
         {receptionRoles.includes(role) && <NavLink to="/operations/calendar" className={linkClass}><CalendarDays /> Lịch đặt phòng</NavLink>}
         {receptionRoles.includes(role) && <NavLink to="/operations/front-desk" className={linkClass}><ClipboardList /> Khách đến & trả phòng</NavLink>}
+        {receptionRoles.includes(role) && <NavLink to="/operations/stays" className={linkClass}><UsersRound /> Khách đang lưu trú</NavLink>}
         {housekeepingRoles.includes(role) && <NavLink to="/operations/housekeeping" className={linkClass}><BedDouble /> Nhiệm vụ buồng phòng</NavLink>}
       </nav>
       <div className="admin-sidebar__bottom">
