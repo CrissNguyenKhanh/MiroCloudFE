@@ -217,6 +217,7 @@
 .revenue-pricing dt { font-size: .76rem; color: var(--muted); }
 .revenue-pricing dd { margin: 3px 0 0; font-weight: 700; overflow-wrap: anywhere; }
 
+.revenue-table__hint { display: none; }
 .revenue-table { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .revenue-table .admin-table { min-width: 620px; font-variant-numeric: tabular-nums; }
 .revenue-table th, .revenue-table td { padding: 8px 12px; }
@@ -236,5 +237,17 @@
   .revenue-filters label:nth-last-of-type(1), .revenue-filters button[type="submit"] { grid-column: 1 / -1; }
   .revenue-metrics, .revenue-other { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .revenue-panel, .revenue-metric { padding: 12px; }
+  .revenue-table__hint { display: block; }
   .revenue-presets .button { padding-inline: 7px; font-size: .73rem; }
+}
+
+@media (max-width: 380px) {
+  .revenue-pricing { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .revenue-pricing > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    align-items: baseline;
+    gap: 8px;
+  }
+  .revenue-pricing dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 }

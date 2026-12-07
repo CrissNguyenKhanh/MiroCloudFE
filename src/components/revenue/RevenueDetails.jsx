@@ -113,7 +113,9 @@ function Reconciliation({ series, granularity }) {
   return (
     <section className="revenue-panel" aria-labelledby="revenue-reconciliation">
       <h2 id="revenue-reconciliation">Bảng đối chiếu theo kỳ</h2>
-      <div className="admin-table-wrap revenue-table" tabIndex={0} role="region" aria-labelledby="revenue-reconciliation">
+      <p className="revenue-table__hint" id="revenue-table-hint">Cuộn bảng để xem thực thu và số giao dịch.</p>
+      <div className="admin-table-wrap revenue-table" tabIndex={0} role="region"
+        aria-labelledby="revenue-reconciliation" aria-describedby="revenue-table-hint">
         <table className="admin-table">
           <thead>
             <tr>
