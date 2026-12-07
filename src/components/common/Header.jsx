@@ -16,6 +16,7 @@ import { canManagePromotions } from "../bookings/PromotionOptions";
 import { canReadOwnInvoices, canReadStaffInvoices } from "../invoices/invoiceFormat";
 import { canManageMembership, canReadMembership } from "../membership/access";
 import { canManageOrders, canViewOwnOrders } from "../services/orderManagement";
+import { canReadRevenue } from "../revenue/access";
 import { canAdministerCatalog } from "../services/catalogAdminAccess";
 import { useToast } from "../../contexts/ToastContext";
 import {
@@ -233,6 +234,9 @@ export default function Header() {
                   )}
                   {api.refunds && canManageOrders(user.role) && (
                     <NavLink to="/payments/refunds" onClick={closeMenus}>Hoàn tiền</NavLink>
+                  )}
+                  {api.revenue && canReadRevenue(user.role) && (
+                    <NavLink to="/reports/revenue" onClick={closeMenus}>Thực thu MOCK</NavLink>
                   )}
                   {isAdmin && (
                     <NavLink to="/admin" onClick={closeMenus}>

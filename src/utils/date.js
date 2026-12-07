@@ -1,15 +1,15 @@
 const DAY_IN_MS = 24 * 60 * 60 * 1000
-const HOTEL_TIME_ZONE = 'Asia/Ho_Chi_Minh'
+export const HOTEL_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 const DEFAULT_MAX_STAY_NIGHTS = 30
 const DEFAULT_MAX_GUESTS = 20
 
-export function todayISO() {
+export function todayISO(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: HOTEL_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(new Date())
+  }).formatToParts(now)
   const datePart = (type) => parts.find((part) => part.type === type)?.value
   return `${datePart('year')}-${datePart('month')}-${datePart('day')}`
 }

@@ -36,6 +36,7 @@ const MembershipManagementPage = lazy(() => import("./pages/MembershipManagement
 const PromotionManagementPage = lazy(() => import("./pages/PromotionManagementPage"));
 const InvoicesPage = lazy(() => import("./pages/InvoicesPage"));
 const InvoiceDetailPage = lazy(() => import("./pages/InvoiceDetailPage"));
+const RevenuePage = lazy(() => import("./pages/RevenuePage"));
 const RefundsPage = lazy(() => import("./pages/RefundsPage"));
 const StaffBookingBillingPage = lazy(() => import("./pages/StaffBookingBillingPage"));
 
@@ -57,6 +58,9 @@ export default function App() {
         <Route path="services/manage/billing/:bookingId" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở tổng kết chi phí…" />}><StaffBookingBillingPage /></Suspense></ProtectedRoute>} />
         <Route path="promotions" element={<Suspense fallback={<LoadingState label="Đang mở ưu đãi…" />}><PromotionsPage /></Suspense>} />
         <Route path="promotions/manage" element={<ProtectedRoute><Suspense fallback={<LoadingState label="Đang mở quản lý ưu đãi…" />}><PromotionManagementPage /></Suspense></ProtectedRoute>} />
+        <Route path="reports/revenue" element={<ProtectedRoute>
+          <Suspense fallback={<LoadingState label="Đang mở báo cáo…" />}><RevenuePage /></Suspense>
+        </ProtectedRoute>} />
         <Route path="payments/refunds" element={<ProtectedRoute>
           <Suspense fallback={<LoadingState label="Đang mở hoàn tiền…" />}><RefundsPage /></Suspense>
         </ProtectedRoute>} />
