@@ -6,7 +6,7 @@ import RevenuePage from "./RevenuePage";
 import { makeRevenueCsv } from "../components/revenue/revenueCsv";
 import { presetDates, revenueMoney, revenuePresets, validRevenueRange } from "../components/revenue/revenueFormat";
 
-const state = vi.hoisted(() => ({ api: { revenue: { report: vi.fn() } }, user: { id: "owner", role: "ADMIN" } }));
+const state = vi.hoisted(() => ({ api: { revenue: { report: vi.fn() } }, user: { id: "owner", role: "admin" } }));
 vi.mock("../api", () => ({ api: state.api, getErrorMessage: (error) => error.message }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: state.user }) }));
 
@@ -28,7 +28,7 @@ function open() {
 }
 
 beforeEach(() => {
-  state.user = { id: "owner", role: "ADMIN" };
+  state.user = { id: "owner", role: "admin" };
   state.api.revenue.report.mockReset();
 });
 
@@ -51,7 +51,7 @@ test("shows loading, error, retry, empty report and unavailable comparison", asy
 test("queries the inclusive end as next day and renders exact amounts in chart and table", async () => {
   const cash = { ...emptyCash, grossAmount: "9007199254740993", refundedAmount: "9007199254740994",
     netAmount: "-1", paymentCount: "1", refundCount: "1", averagePaymentAmount: "9007199254740993" };
-  state.user.role = "MANAGER";
+  state.user.role = "manager";
   state.api.revenue.report.mockImplementation(async (query) => report(query, { cash }));
   open();
   await screen.findByRole("table");
@@ -83,7 +83,7 @@ test("discards a response from an earlier filter after the newer report succeeds
 });
 
 test("unprivileged staff are redirected before querying", async () => {
-  state.user.role = "RECEPTIONIST";
+  state.user.role = "receptionist";
   open();
   await waitFor(() => expect(screen.getByText("Từ chối truy cập")).toBeVisible());
   expect(state.api.revenue.report).not.toHaveBeenCalled();

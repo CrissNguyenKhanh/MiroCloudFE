@@ -1,3 +1,3 @@
 export function canReadRevenue(role) {
-  return role === "MANAGER" || role === "ADMIN";
+  return typeof role === "string" && ["MANAGER", "ADMIN"].includes(role.trim().toUpperCase());
 }
