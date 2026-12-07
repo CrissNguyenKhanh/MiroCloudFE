@@ -9,6 +9,27 @@ export function createOperationsHttpApi(request) {
     async transferStayRoom(stayId, payload = {}) {
       return fromApi(await request(`/api/v1/operations/stays/${encodeURIComponent(stayId)}/transfer`, { method: 'POST', body: payload }))
     },
+    async getMaintenanceRequests(params = {}) {
+      return fromApi(await request('/api/v1/operations/maintenance', { query: params }))
+    },
+    async createMaintenanceRequest(payload = {}) {
+      return fromApi(await request('/api/v1/operations/maintenance', { method: 'POST', body: payload }))
+    },
+    async updateMaintenanceRequestStatus(id, payload = {}) {
+      return fromApi(await request(`/api/v1/operations/maintenance/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: payload }))
+    },
+    async getStayRequests(params = {}) {
+      return fromApi(await request('/api/v1/operations/stay-requests', { query: params }))
+    },
+    async updateStayRequestStatus(id, payload = {}) {
+      return fromApi(await request(`/api/v1/operations/stay-requests/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: payload }))
+    },
+    async getRoomUsageAnalytics(params = {}) {
+      return fromApi(await request('/api/v1/operations/analytics/room-usage', { query: params }))
+    },
+    async getOperationLogs(params = {}) {
+      return fromApi(await request('/api/v1/operations/logs', { query: params }))
+    },
     async getReceptionOverview(params = {}) {
       return fromApi(await request('/api/v1/operations/reception/overview', { query: params }))
     },

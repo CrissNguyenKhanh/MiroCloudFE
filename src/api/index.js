@@ -2,6 +2,7 @@ import { apiConfig, assertRealApiConfig } from './config'
 import { httpApi } from './http'
 import { mockApi, resetMockApi } from './mock/mockAdapter'
 import { getApiSession } from './session'
+import { readMockState, updateMockState } from './mock/store'
 import { addDays, todayISO } from '../utils/date'
 
 export const isMockMode = apiConfig.useMock
@@ -32,6 +33,27 @@ const mockStayRecords = [
   { id: 'mock-stay-301', bookingId: 'mock-booking-301', roomId: 'mock-room-301', status: 'CHECKED_IN', checkedInAt: new Date().toISOString(), checkedOutAt: null, notes: '' },
 ]
 const initialMockOperationsState = structuredClone({ tasks: mockOperationsTasks, rooms: mockOperationRooms, stays: mockStayRecords, bookings: mockStayBookings })
+const initialMockMaintenance = [
+  { id: 'mock-maintenance-102', roomId: 'mock-room-102', roomNumber: '102', roomName: 'Cloud Suite', floor: 1, title: 'Điều hòa phát tiếng ồn', description: 'Cần kiểm tra dàn lạnh.', priority: 'HIGH', status: 'OPEN', blockStartDate: null, blockEndDate: null, reportedBy: 'staff-housekeeping', createdAt: new Date().toISOString() },
+  { id: 'mock-maintenance-301', roomId: 'mock-room-301', roomNumber: '301', roomName: 'Family Haven', floor: 3, title: 'Kiểm tra hệ thống điện', description: 'Đang xử lý theo lịch bảo trì.', priority: 'URGENT', status: 'IN_PROGRESS', blockStartDate: todayISO(), blockEndDate: addDays(todayISO(), 2), reportedBy: 'staff-manager', createdAt: new Date().toISOString() },
+]
+const initialMockStayRequests = [
+  { id: 'mock-stay-request-201', stayId: 'mock-stay-201', bookingId: 'mock-booking-201', roomId: 'mock-room-201', category: 'AMENITIES', title: 'Xin thêm gối', notes: 'Hai gối bổ sung.', status: 'PENDING', handledBy: null, handledAt: null, createdAt: new Date().toISOString() },
+]
+const ensureMockOperationsState = (state) => {
+  state.maintenanceRequests ??= structuredClone(initialMockMaintenance)
+  state.stayRequests ??= structuredClone(initialMockStayRequests)
+  state.operationLogs ??= [
+    { id: 'mock-log-1', actorId: 'staff-manager', actorRole: 'MANAGER', action: 'MAINTENANCE_CREATED', entityType: 'MAINTENANCE_REQUEST', entityId: 'mock-maintenance-102', roomId: 'mock-room-102', summary: 'Maintenance request created', metadata: { priority: 'HIGH' }, createdAt: new Date().toISOString() },
+    { id: 'mock-log-2', actorId: 'staff-housekeeping', actorRole: 'HOUSEKEEPING', action: 'STAY_REQUEST_STATUS_UPDATED', entityType: 'STAY_REQUEST', entityId: 'mock-stay-request-201', roomId: 'mock-room-201', summary: 'Stay request status updated', metadata: { status: 'IN_PROGRESS' }, createdAt: new Date().toISOString() },
+  ]
+  return state
+}
+const appendMockOperationLog = (state, { action, entityType, entityId, roomId, summary, metadata = {} }) => {
+  const user = getApiSession().user ?? { id: 'demo-staff', role: 'MANAGER' }
+  state.operationLogs.push({ id: `mock-log-${Date.now()}-${Math.random()}`, actorId: user.id, actorRole: String(user.role).toUpperCase(),
+    action, entityType, entityId: String(entityId), roomId: roomId ?? null, summary, metadata, createdAt: new Date().toISOString() })
+}
 const mockStayListingRow = (stay) => {
   const booking = mockStayBookings.find((item) => item.bookingId === stay.bookingId)
   const room = mockOperationRooms.find((item) => item.id === stay.roomId)
@@ -43,6 +65,91 @@ const mockStayListingRow = (stay) => {
     totalPrice: booking.totalPrice }
 }
 if (isMockMode) api.operations = {
+  async getMaintenanceRequests(params = {}) {
+    const state = ensureMockOperationsState(readMockState())
+    return structuredClone(state.maintenanceRequests.filter((item) =>
+      (!params.status || item.status === params.status) && (!params.roomId || item.roomId === params.roomId) &&
+      (!params.priority || item.priority === params.priority)))
+  },
+  async createMaintenanceRequest(payload = {}) {
+    if (String(getApiSession().user?.role ?? '').toUpperCase() === 'HOUSEKEEPING' && (payload.blockStartDate || payload.blockEndDate)) throw new Error('Bạn không được khóa lịch phòng.')
+    const room = mockOperationRooms.find((item) => item.id === payload.roomId)
+    if (!room) throw new Error('Không tìm thấy phòng.')
+    const request = { id: `mock-maintenance-${Date.now()}`, roomId: room.id, roomNumber: room.roomNumber, roomName: room.name,
+      floor: room.floor, title: payload.title, description: payload.description ?? '', priority: payload.priority ?? 'NORMAL', status: 'OPEN',
+      blockStartDate: payload.blockStartDate ?? null, blockEndDate: payload.blockEndDate ?? null,
+      reportedBy: getApiSession().user?.id ?? 'demo-staff', createdAt: new Date().toISOString() }
+    updateMockState((raw) => { const state = ensureMockOperationsState(raw); state.maintenanceRequests.unshift(request)
+      appendMockOperationLog(state, { action: 'MAINTENANCE_CREATED', entityType: 'MAINTENANCE_REQUEST', entityId: request.id, roomId: room.id, summary: 'Maintenance request created', metadata: { priority: request.priority } }); return state })
+    if (room.maintenanceStatus !== 'IN_PROGRESS') room.maintenanceStatus = 'NEEDED'
+    return structuredClone(request)
+  },
+  async updateMaintenanceRequestStatus(id, { status, blockStartDate, blockEndDate } = {}) {
+    let updated
+    updateMockState((raw) => { const state = ensureMockOperationsState(raw); const request = state.maintenanceRequests.find((item) => item.id === id)
+      if (!request) throw new Error('Không tìm thấy yêu cầu bảo trì.')
+      request.status = status
+      if (blockStartDate !== undefined) request.blockStartDate = blockStartDate
+      if (blockEndDate !== undefined) request.blockEndDate = blockEndDate
+      if (status === 'RESOLVED') { request.resolvedBy = getApiSession().user?.id; request.resolvedAt = new Date().toISOString() }
+      request.updatedAt = new Date().toISOString(); updated = request
+      appendMockOperationLog(state, { action: 'MAINTENANCE_STATUS_UPDATED', entityType: 'MAINTENANCE_REQUEST', entityId: id, roomId: request.roomId, summary: 'Maintenance request status updated', metadata: { status } }); return state })
+    const room = mockOperationRooms.find((item) => item.id === updated.roomId)
+    const open = readMockState().maintenanceRequests.filter((item) => item.roomId === updated.roomId && ['OPEN', 'IN_PROGRESS'].includes(item.status))
+    if (room) room.maintenanceStatus = open.some((item) => item.status === 'IN_PROGRESS') ? 'IN_PROGRESS' : open.length ? 'NEEDED' : 'NONE'
+    return structuredClone(updated)
+  },
+  async getStayRequests(params = {}) {
+    const state = ensureMockOperationsState(readMockState())
+    return structuredClone(state.stayRequests.filter((item) => (!params.status || item.status === params.status) &&
+      (!params.category || item.category === params.category) && (!params.roomId || item.roomId === params.roomId))
+      .map(({ userId: _userId, ...safe }) => safe))
+  },
+  async updateStayRequestStatus(id, { status } = {}) {
+    let updated
+    updateMockState((raw) => { const state = ensureMockOperationsState(raw); const request = state.stayRequests.find((item) => item.id === id)
+      if (!request) throw new Error('Không tìm thấy yêu cầu lưu trú.')
+      const allowed = { PENDING: ['IN_PROGRESS', 'CANCELLED'], IN_PROGRESS: ['COMPLETED', 'CANCELLED'] }
+      if (!allowed[request.status]?.includes(status)) throw new Error('Trạng thái yêu cầu không hợp lệ.')
+      request.status = status; request.handledBy = getApiSession().user?.id; request.handledAt = new Date().toISOString(); updated = request
+      appendMockOperationLog(state, { action: 'STAY_REQUEST_STATUS_UPDATED', entityType: 'STAY_REQUEST', entityId: id, roomId: request.roomId, summary: 'Stay request status updated', metadata: { status } }); return state })
+    const { userId: _userId, ...safe } = updated
+    return structuredClone(safe)
+  },
+  async getRoomUsageAnalytics(params = {}) {
+    const startDate = params.startDate ?? todayISO()
+    const endDate = params.endDate ?? addDays(startDate, 30)
+    const days = Math.max(1, Math.round((new Date(`${endDate}T00:00:00Z`) - new Date(`${startDate}T00:00:00Z`)) / 86400000))
+    const rooms = mockOperationRooms.filter((room) => room.status === 'ACTIVE')
+    const occupied = new Set(mockStayRecords.filter((stay) => stay.status === 'CHECKED_IN').map((stay) => stay.roomId))
+    const maintenance = new Set(mockOperationRooms.filter((room) => room.status === 'ACTIVE' && room.maintenanceStatus === 'IN_PROGRESS').map((room) => room.id))
+    const usedNights = mockStayBookings.reduce((sum, booking) => {
+      const from = booking.checkInDate > startDate ? booking.checkInDate : startDate
+      const to = booking.checkOutDate < endDate ? booking.checkOutDate : endDate
+      return sum + Math.max(0, Math.round((new Date(`${to}T00:00:00Z`) - new Date(`${from}T00:00:00Z`)) / 86400000))
+    }, 0)
+    const group = (field) => Object.values(rooms.reduce((acc, room) => {
+      const key = room[field] ?? 'Unassigned'; acc[key] ??= { [field]: room[field] ?? null, activeRooms: 0, usedNights: 0 }
+      acc[key].activeRooms += 1
+      const bookingNights = mockStayBookings.filter((booking) => booking.roomId === room.id).reduce((sum, booking) => {
+        const from = booking.checkInDate > startDate ? booking.checkInDate : startDate; const to = booking.checkOutDate < endDate ? booking.checkOutDate : endDate
+        return sum + Math.max(0, Math.round((new Date(`${to}T00:00:00Z`) - new Date(`${from}T00:00:00Z`)) / 86400000))
+      }, 0); acc[key].usedNights += bookingNights; return acc
+    }, {}))
+    return { startDate, endDate, activeRooms: rooms.length, occupiedRooms: occupied.size,
+      vacantRooms: Math.max(0, rooms.length - occupied.size - maintenance.size), maintenanceRooms: maintenance.size,
+      totalUsedNights: usedNights, occupancyRate: rooms.length ? Number((usedNights * 100 / (rooms.length * days)).toFixed(2)) : 0,
+      byFloor: group('floor'), byRoomType: group('roomType') }
+  },
+  async getOperationLogs(params = {}) {
+    const state = ensureMockOperationsState(readMockState())
+    const filtered = state.operationLogs.filter((item) => (!params.action || item.action === params.action) &&
+      (!params.entityType || item.entityType === params.entityType) && (!params.roomId || item.roomId === params.roomId) &&
+      (!params.startDate || item.createdAt.slice(0, 10) >= params.startDate) && (!params.endDate || item.createdAt.slice(0, 10) <= params.endDate))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const page = Number(params.page ?? 1); const limit = Number(params.limit ?? 20); const start = (page - 1) * limit
+    return { data: structuredClone(filtered.slice(start, start + limit)), meta: { page, limit, total: filtered.length } }
+  },
   async createWalkInBooking(payload = {}) {
     const room = mockOperationRooms.find((item) => item.id === payload.roomId && item.status === 'ACTIVE')
     if (!room) throw new Error('Không tìm thấy phòng đang hoạt động.')
@@ -72,7 +179,8 @@ if (isMockMode) api.operations = {
     const target = mockOperationRooms.find((item) => item.id === payload.targetRoomId && item.status === 'ACTIVE')
     if (!target || target.capacity < booking.guests || target.maintenanceStatus === 'IN_PROGRESS' || !['CLEAN', 'INSPECTED'].includes(target.housekeepingStatus)) throw new Error('Phòng đích không sẵn sàng.')
     if (mockStayBookings.some((item) => item.roomId === target.id && item.bookingId !== booking.bookingId && item.checkInDate < booking.checkOutDate && booking.checkInDate < item.checkOutDate)) throw new Error('Phòng đích đã được đặt trong khoảng thời gian này.')
-    const oldRoomId = stay.roomId; stay.roomId = target.id; stay.notes = [stay.notes, `Chuyển phòng: ${payload.reason}`].filter(Boolean).join('\n'); booking.roomId = target.id
+    const oldRoomId = stay.roomId; stay.roomId = target.id; stay.notes = [stay.notes, `Chuyển phòng: ${payload.reason}`].filter(Boolean).join('\n')
+    Object.assign(booking, { roomId: target.id, roomNumber: target.roomNumber, roomName: target.name, floor: target.floor })
     oldRoom.housekeepingStatus = 'DIRTY'; oldRoom.occupancyStatus = 'VACANT'; target.occupancyStatus = 'OCCUPIED'
     const housekeepingTask = { id: `mock-task-${Date.now()}`, roomId: oldRoom.id, roomNumber: oldRoom.roomNumber,
       roomName: oldRoom.name, stayId: stay.id, taskType: 'CHECKOUT_CLEAN', priority: 'HIGH', status: 'PENDING', createdBy: getApiSession().user?.id }
@@ -234,12 +342,16 @@ if (isMockMode) api.operations = {
   },
 }
 
+if (isMockMode) updateMockState((state) => ensureMockOperationsState(state))
+
 export function resetMockDemo() {
   mockOperationsTasks.splice(0, mockOperationsTasks.length, ...structuredClone(initialMockOperationsState.tasks))
   mockOperationRooms.splice(0, mockOperationRooms.length, ...structuredClone(initialMockOperationsState.rooms))
   mockStayRecords.splice(0, mockStayRecords.length, ...structuredClone(initialMockOperationsState.stays))
   mockStayBookings.splice(0, mockStayBookings.length, ...structuredClone(initialMockOperationsState.bookings))
-  return resetMockApi()
+  const state = resetMockApi()
+  updateMockState((current) => ensureMockOperationsState(current))
+  return state
 }
 
 export { ApiError, getErrorMessage } from './errors'

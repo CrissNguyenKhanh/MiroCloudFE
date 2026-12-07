@@ -68,6 +68,13 @@ export function createBookingsHttpApi(request) {
   }
 
   return {
+    async createStayRequest(bookingId, payload = {}) {
+      return fromApi(await request(`/api/v1/bookings/${encodeId(bookingId)}/stay-requests`, { method: 'POST', body: toApi(payload) }))
+    },
+    async getStayRequests(bookingId) {
+      const response = await request(`/api/v1/bookings/${encodeId(bookingId)}/stay-requests`)
+      return Array.isArray(response) ? response.map(fromApi) : []
+    },
     async create(payload, { idempotencyKey } = {}) {
       const response = await request('/api/v1/bookings', {
         method: 'POST',

@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Navigate } from 'react-router-dom'
+import { api, getErrorMessage } from '../../api'
+import { ErrorState, LoadingState, EmptyState } from '../../components/common/States'
+import { useAuth } from '../../contexts/AuthContext'
+import { useToast } from '../../contexts/ToastContext'
+import useDialogAccessibility from '../../hooks/useDialogAccessibility'
+import { todayISO, addDays } from '../../utils/date'
+
+const roles = ['HOUSEKEEPING', 'RECEPTIONIST', 'MANAGER', 'ADMIN']
+const managers = ['MANAGER', 'ADMIN']
+const priorities = ['LOW', 'NORMAL', 'HIGH', 'URGENT']
+const statuses = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CANCELLED']
+
+export default function OperationsMaintenancePage() {
+  const role = String(useAuth().user?.role ?? '').toUpperCase()
+  const { showToast } = useToast()
+  const [rows, setRows] = useState([]); const [rooms, setRooms] = useState([])
+  const [status, setStatus] = useState(''); const [priority, setPriority] = useState('')
+  const [loading, setLoading] = useState(true); const [error, setError] = useState('')
+  const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false)
+  const [form, setForm] = useState({ roomId: '', title: '', description: '', priority: 'NORMAL', blockStartDate: '', blockEndDate: '' })
+  const dialogRef = useDialogAccessibility({ open, onClose: () => setOpen(false), closeDisabled: busy })
+  const load = useCallback(async () => {
+    setLoading(true); setError('')
+    try { setRows(await api.operations.getMaintenanceRequests({ ...(status ? { status } : {}), ...(priority ? { priority } : {}) })) }
+    catch (reason) { setError(getErrorMessage(reason, 'Could not load maintenance requests.')) }
+    finally { setLoading(false) }
+  }, [status, priority])
+  useEffect(() => { load() }, [load])
+  const openForm = async () => {
+    setOpen(true)
+    try { const result = await api.operations.getOperationRooms(); setRooms((result.rooms ?? []).filter((room) => room.status === 'ACTIVE')) }
+    catch (reason) { showToast(getErrorMessage(reason), 'error') }
+  }
+  const create = async (event) => {
+    event.preventDefault(); setBusy(true)
+    try {
+      await api.operations.createMaintenanceRequest({ ...form, description: form.description,
+        ...(managers.includes(role) && form.blockStartDate ? { blockStartDate: form.blockStartDate } : {}),
+        ...(managers.includes(role) && form.blockEndDate ? { blockEndDate: form.blockEndDate } : {}) })
+      setOpen(false); setForm({ roomId: '', title: '', description: '', priority: 'NORMAL', blockStartDate: '', blockEndDate: '' })
+      showToast('Maintenance request created.'); await load()
+    } catch (reason) { showToast(getErrorMessage(reason, 'Could not create maintenance request.'), 'error') }
+    finally { setBusy(false) }
+  }
+  const updateStatus = async (row, nextStatus) => {
+    try { await api.operations.updateMaintenanceRequestStatus(row.id, { status: nextStatus }); showToast('Maintenance status updated.'); await load() }
+    catch (reason) { showToast(getErrorMessage(reason), 'error') }
+  }
+  if (!roles.includes(role)) return <Navigate to="/forbidden" replace />
+  return <div className="admin-page operations-maintenance">
+    <div className="admin-page__header"><div><span className="eyebrow">HOTEL OPERATIONS</span><h1>Bảo trì phòng</h1><p>Ghi nhận sự cố và đồng bộ thời gian khóa phòng với lịch đặt.</p></div><button className="button button--primary" type="button" onClick={openForm}>Báo bảo trì</button></div>
+    <section className="operations-front-desk__filters"><label>Trạng thái<select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tất cả</option>{statuses.map((value) => <option key={value}>{value}</option>)}</select></label><label>Ưu tiên<select value={priority} onChange={(e) => setPriority(e.target.value)}><option value="">Tất cả</option>{priorities.map((value) => <option key={value}>{value}</option>)}</select></label></section>
+    {error && <ErrorState message={error} onRetry={load} />}{loading && <LoadingState label="Đang tải yêu cầu bảo trì…" />}
+    {!loading && !error && rows.length === 0 && <EmptyState title="Chưa có yêu cầu bảo trì" message="Các sự cố phòng sẽ xuất hiện tại đây." />}
+    {!loading && !error && rows.length > 0 && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Phòng</th><th>Sự cố</th><th>Ưu tiên</th><th>Trạng thái</th><th>Khóa lịch</th><th>Thao tác</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id}><td>{row.roomNumber} · {row.roomName}</td><td><strong>{row.title}</strong><small>{row.description}</small></td><td>{row.priority}</td><td>{row.status}</td><td>{row.blockStartDate ? `${row.blockStartDate} → ${row.blockEndDate ?? 'không thời hạn'}` : 'Không khóa'}</td><td className="operations-front-desk__actions">{managers.includes(role) && row.status === 'OPEN' && <button className="button button--small button--primary" onClick={() => updateStatus(row, 'IN_PROGRESS')}>Bắt đầu</button>}{managers.includes(role) && ['OPEN', 'IN_PROGRESS'].includes(row.status) && <><button className="button button--small button--outline" onClick={() => updateStatus(row, 'RESOLVED')}>Hoàn tất</button><button className="button button--small button--outline" onClick={() => updateStatus(row, 'CANCELLED')}>Hủy</button></>}</td></tr>)}</tbody></table></div>}
+    {open && <div className="operations-detail-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setOpen(false) }}><form ref={dialogRef} tabIndex={-1} className="operations-detail" role="dialog" aria-modal="true" aria-labelledby="maintenance-title" onSubmit={create}><button className="operations-detail__close" type="button" onClick={() => setOpen(false)} aria-label="Đóng">×</button><h2 id="maintenance-title">Báo bảo trì phòng</h2><label>Phòng<select required value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })}><option value="">Chọn phòng</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.roomNumber} · {room.name}</option>)}</select></label><label>Tiêu đề<input required minLength={2} maxLength={160} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label><label>Mô tả<textarea maxLength={4000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label><label>Ưu tiên<select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>{priorities.map((value) => <option key={value}>{value}</option>)}</select></label>{managers.includes(role) && <><label>Khóa từ ngày<input type="date" min={todayISO()} value={form.blockStartDate} onChange={(e) => setForm({ ...form, blockStartDate: e.target.value })} /></label><label>Đến ngày (không bao gồm)<input type="date" min={form.blockStartDate ? addDays(form.blockStartDate, 1) : todayISO()} value={form.blockEndDate} onChange={(e) => setForm({ ...form, blockEndDate: e.target.value })} /></label></>}<div className="operations-detail__actions"><button type="button" className="button button--outline" disabled={busy} onClick={() => setOpen(false)}>Hủy</button><button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Tạo yêu cầu'}</button></div></form></div>}
+  </div>
+}
