@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api, getErrorMessage } from '../../api'
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States'
@@ -24,18 +24,38 @@ export default function OperationsStaysPage() {
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const dialogRef = useDialogAccessibility({ open: Boolean(selected || checkoutTarget),
     onClose: () => { setSelected(null); setCheckoutTarget(null) }, closeDisabled: checkoutBusy })
+  const requestIdRef = useRef(0)
+  const currentFiltersRef = useRef(null)
+  const currentFiltersKeyRef = useRef('')
+  const currentFilters = { status, floor, search }
+  const currentFiltersKey = JSON.stringify(currentFilters)
+  currentFiltersRef.current = currentFilters
+  currentFiltersKeyRef.current = currentFiltersKey
 
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current
+    const queryKey = currentFiltersKeyRef.current
+    const filters = currentFiltersRef.current
     setLoading(true); setError('')
     try {
-      const params = { status }
-      if (floor) params.floor = floor
-      if (search.trim()) params.search = search.trim()
-      setRows(await api.operations.getOperationsStays(params))
-    } catch (reason) { setError(getErrorMessage(reason, 'Không thể tải danh sách khách lưu trú.')) }
-    finally { setLoading(false) }
-  }, [floor, search, status])
-  useEffect(() => { load() }, [load])
+      const params = { status: filters.status }
+      if (filters.floor) params.floor = filters.floor
+      if (filters.search.trim()) params.search = filters.search.trim()
+      const result = await api.operations.getOperationsStays(params)
+      if (requestId !== requestIdRef.current || queryKey !== currentFiltersKeyRef.current) return
+      setRows(result)
+    } catch (reason) {
+      if (requestId === requestIdRef.current && queryKey === currentFiltersKeyRef.current) {
+        setError(getErrorMessage(reason, 'Không thể tải danh sách khách lưu trú.'))
+      }
+    } finally {
+      if (requestId === requestIdRef.current && queryKey === currentFiltersKeyRef.current) setLoading(false)
+    }
+  }, [])
+  useEffect(() => {
+    load()
+    return () => { requestIdRef.current += 1 }
+  }, [floor, load, search, status])
 
   const checkOut = async (stay) => {
     setCheckoutBusy(true)

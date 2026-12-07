@@ -9,6 +9,14 @@ export function createOperationsHttpApi(request) {
       const result = await request('/api/v1/operations/housekeeping/tasks', { query: params })
       return Array.isArray(result) ? result.map(fromApi) : []
     },
+    async createHousekeepingTask(payload = {}) {
+      return fromApi(await request('/api/v1/operations/housekeeping/tasks', { method: 'POST', body: toApi(payload) }))
+    },
+    async assignHousekeepingTask(taskId, payload = {}) {
+      return fromApi(await request(`/api/v1/operations/housekeeping/tasks/${encodeURIComponent(taskId)}/assign`, {
+        method: 'PATCH', body: toApi(payload),
+      }))
+    },
     async updateHousekeepingTaskStatus(taskId, payload = {}) {
       return fromApi(await request(`/api/v1/operations/housekeeping/tasks/${encodeURIComponent(taskId)}/status`, {
         method: 'PATCH', body: toApi(payload),

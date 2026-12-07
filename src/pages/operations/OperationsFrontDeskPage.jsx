@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api, getErrorMessage } from '../../api'
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States'
@@ -28,20 +28,39 @@ export default function OperationsFrontDeskPage() {
   const [checkoutNotice, setCheckoutNotice] = useState('')
   const { showToast } = useToast()
   const dialogRef = useDialogAccessibility({ open: Boolean(selected || checkOutTarget), onClose: () => { setSelected(null); setCheckOutTarget(null) }, closeDisabled: checkOutBusy })
+  const requestIdRef = useRef(0)
+  const currentViewRef = useRef(null)
+  const currentViewKeyRef = useRef('')
+  const currentView = { tab, date, search, arrivalStatus, overdueOnly }
+  const currentViewKey = JSON.stringify(currentView)
+  currentViewRef.current = currentView
+  currentViewKeyRef.current = currentViewKey
 
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current
+    const queryKey = currentViewKeyRef.current
+    const view = currentViewRef.current
     setLoading(true); setError('')
     try {
-      const params = { date }
-      if (search.trim()) params.search = search.trim()
-      const result = tab === 'arrivals'
-        ? await api.operations.getOperationsArrivals({ ...params, status: arrivalStatus })
-        : await api.operations.getOperationsDepartures({ ...params, overdueOnly })
+      const params = { date: view.date }
+      if (view.search.trim()) params.search = view.search.trim()
+      const result = view.tab === 'arrivals'
+        ? await api.operations.getOperationsArrivals({ ...params, status: view.arrivalStatus })
+        : await api.operations.getOperationsDepartures({ ...params, overdueOnly: view.overdueOnly })
+      if (requestId !== requestIdRef.current || queryKey !== currentViewKeyRef.current) return
       setRows(result)
-    } catch (reason) { setError(getErrorMessage(reason, 'Không thể tải danh sách khách.')) }
-    finally { setLoading(false) }
-  }, [arrivalStatus, date, overdueOnly, search, tab])
-  useEffect(() => { load() }, [load])
+    } catch (reason) {
+      if (requestId === requestIdRef.current && queryKey === currentViewKeyRef.current) {
+        setError(getErrorMessage(reason, 'Không thể tải danh sách khách.'))
+      }
+    } finally {
+      if (requestId === requestIdRef.current && queryKey === currentViewKeyRef.current) setLoading(false)
+    }
+  }, [])
+  useEffect(() => {
+    load()
+    return () => { requestIdRef.current += 1 }
+  }, [arrivalStatus, date, load, overdueOnly, search, tab])
 
   const submitCheckIn = async (event, bookingCode = checkInCode) => {
     event?.preventDefault()

@@ -12,11 +12,11 @@ import { addDays, todayISO } from '../../utils/date'
 
 const mocks = vi.hoisted(() => ({
   auth: { isAuthenticated: true, isOperationsStaff: true, isInitializing: false, restoreError: '', retrySession: vi.fn(), user: { id: 'staff-1', role: 'RECEPTIONIST', fullName: 'Test Staff' }, logout: vi.fn() },
-  showToast: vi.fn(), overview: vi.fn(), tasks: vi.fn(), update: vi.fn(), rooms: vi.fn(), roomUpdate: vi.fn(), calendar: vi.fn(), arrivals: vi.fn(), departures: vi.fn(), checkIn: vi.fn(), checkOut: vi.fn(), stays: vi.fn(),
+  showToast: vi.fn(), overview: vi.fn(), tasks: vi.fn(), createTask: vi.fn(), assignTask: vi.fn(), update: vi.fn(), rooms: vi.fn(), roomUpdate: vi.fn(), calendar: vi.fn(), arrivals: vi.fn(), departures: vi.fn(), checkIn: vi.fn(), checkOut: vi.fn(), stays: vi.fn(),
 }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => mocks.auth }))
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
-vi.mock('../../api', () => ({ api: { operations: { getReceptionOverview: mocks.overview, getHousekeepingTasks: mocks.tasks, updateHousekeepingTaskStatus: mocks.update, getOperationRooms: mocks.rooms, updateRoomOperationStatus: mocks.roomUpdate, getOperationsCalendar: mocks.calendar, getOperationsArrivals: mocks.arrivals, getOperationsDepartures: mocks.departures, checkInStay: mocks.checkIn, checkOutStay: mocks.checkOut, getOperationsStays: mocks.stays } }, getErrorMessage: (error) => error.message }))
+vi.mock('../../api', () => ({ api: { operations: { getReceptionOverview: mocks.overview, getHousekeepingTasks: mocks.tasks, createHousekeepingTask: mocks.createTask, assignHousekeepingTask: mocks.assignTask, updateHousekeepingTaskStatus: mocks.update, getOperationRooms: mocks.rooms, updateRoomOperationStatus: mocks.roomUpdate, getOperationsCalendar: mocks.calendar, getOperationsArrivals: mocks.arrivals, getOperationsDepartures: mocks.departures, checkInStay: mocks.checkIn, checkOutStay: mocks.checkOut, getOperationsStays: mocks.stays } }, getErrorMessage: (error) => error.message }))
 
 function tree(path = '/operations', content = <OperationsDashboardPage />) {
   return <MemoryRouter initialEntries={[path]}><Routes>
@@ -37,6 +37,8 @@ describe('Operations portal', () => {
     mocks.auth = { ...mocks.auth, isAuthenticated: true, isOperationsStaff: true, isInitializing: false, restoreError: '', user: { id: 'staff-1', role: 'RECEPTIONIST', fullName: 'Test Staff' } }
     mocks.overview.mockReset().mockResolvedValue(emptyOverview)
     mocks.tasks.mockReset().mockResolvedValue([])
+    mocks.createTask.mockReset().mockResolvedValue({ id: 'task-new', status: 'PENDING' })
+    mocks.assignTask.mockReset().mockResolvedValue({ id: 'task-1', status: 'PENDING' })
     mocks.update.mockReset().mockResolvedValue({ status: 'IN_PROGRESS' })
     mocks.rooms.mockReset().mockResolvedValue({
       floors: [1, 2],
@@ -109,6 +111,49 @@ describe('Operations portal', () => {
     const taskRow = screen.getByText('204 · Deluxe').closest('tr')
     expect(await within(taskRow).findByRole('button', { name: 'Hoàn tất' })).toBeInTheDocument()
     expect(within(taskRow).queryByRole('button', { name: 'Bắt đầu dọn' })).toBeNull()
+  })
+
+  it('lets managers create a housekeeping task with its room and work details', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'MANAGER' }
+    render(tree('/operations/housekeeping'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo nhiệm vụ' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Phòng'), { target: { value: 'room-101' } })
+    fireEvent.change(within(dialog).getByLabelText('Loại công việc'), { target: { value: 'DEEP_CLEAN' } })
+    fireEvent.change(within(dialog).getByLabelText('Độ ưu tiên'), { target: { value: 'URGENT' } })
+    fireEvent.change(within(dialog).getByLabelText('Mã nhân viên phụ trách'), { target: { value: 'staff-2' } })
+    fireEvent.change(within(dialog).getByLabelText('Ghi chú'), { target: { value: 'Kiểm tra phòng sau sửa chữa' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tạo nhiệm vụ' }))
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith({ roomId: 'room-101', taskType: 'DEEP_CLEAN', priority: 'URGENT', assignedTo: 'staff-2', dueAt: null, notes: 'Kiểm tra phòng sau sửa chữa' }))
+  })
+
+  it('lets managers filter and assign housekeeping work by priority and assignee', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'ADMIN' }
+    mocks.tasks.mockResolvedValue([{ id: 'task-1', roomId: 'room-101', roomNumber: '101', roomName: 'Garden', floor: 1, status: 'PENDING', taskType: 'STAY_OVER', priority: 'NORMAL', assignedTo: null }])
+    render(tree('/operations/housekeeping'))
+    await screen.findByText('101 · Garden · tầng 1')
+    fireEvent.change(screen.getByLabelText('Ưu tiên'), { target: { value: 'HIGH' } })
+    await waitFor(() => expect(mocks.tasks).toHaveBeenLastCalledWith({ priority: 'HIGH' }))
+    fireEvent.change(screen.getByLabelText('Người được giao'), { target: { value: 'UNASSIGNED' } })
+    await waitFor(() => expect(mocks.tasks).toHaveBeenLastCalledWith({ priority: 'HIGH', assignedTo: 'UNASSIGNED' }))
+    const row = await screen.findByText('101 · Garden · tầng 1').then((node) => node.closest('tr'))
+    fireEvent.click(within(row).getByRole('button', { name: 'Phân công' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Mã nhân viên phụ trách'), { target: { value: 'staff-9' } })
+    fireEvent.change(within(dialog).getByLabelText('Độ ưu tiên'), { target: { value: 'URGENT' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu phân công' }))
+    await waitFor(() => expect(mocks.assignTask).toHaveBeenCalledWith('task-1', { assignedTo: 'staff-9', priority: 'URGENT' }))
+  })
+
+  it('keeps manager task controls hidden from housekeeping staff', async () => {
+    mocks.auth.user = { ...mocks.auth.user, role: 'HOUSEKEEPING' }
+    mocks.tasks.mockResolvedValue([{ id: 'task-1', status: 'PENDING', roomNumber: '204', roomName: 'Deluxe', taskType: 'CHECKOUT_CLEAN', priority: 'HIGH' }])
+    render(tree('/operations/housekeeping'))
+    await screen.findByText('204 · Deluxe')
+    expect(screen.queryByRole('button', { name: 'Tạo nhiệm vụ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Phân công' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hủy' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Nhiệm vụ của tôi')).toBeChecked()
   })
 
   it('renders housekeeping loading and error states', async () => {
