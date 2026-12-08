@@ -1573,6 +1573,37 @@ textarea:focus-visible {
   font-size: 0.84rem;
 }
 
+.filter-group--amenities {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.filter-group--amenities legend {
+  margin-bottom: 7px;
+  padding: 0;
+  color: var(--navy-900);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.filter-group .amenity-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.amenity-option input {
+  width: auto;
+  accent-color: var(--navy-900);
+}
+
 .filters-panel__note {
   border-radius: 10px;
   background: var(--cream-100);
