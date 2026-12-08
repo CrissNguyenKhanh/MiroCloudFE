@@ -202,6 +202,18 @@ if (isMockMode) api.operations = {
       (!params.roomId || task.roomId === params.roomId) &&
       (!params.assignedTo || (params.assignedTo === 'UNASSIGNED' ? !task.assignedTo : task.assignedTo === params.assignedTo))))
   },
+  async getHousekeepingStaff() {
+    const role = String(getApiSession().user?.role ?? '').toUpperCase()
+    if (!['MANAGER', 'ADMIN'].includes(role)) {
+      throw new Error('Bạn không có quyền xem danh sách nhân viên buồng phòng.')
+    }
+    const state = readMockState()
+    return structuredClone(
+      (state.users ?? [])
+        .filter((item) => String(item.status ?? '').toUpperCase() === 'ACTIVE' && String(item.role ?? '').toUpperCase() === 'HOUSEKEEPING')
+        .map((item) => ({ id: item.id, fullName: item.fullName, role: 'HOUSEKEEPING' })),
+    )
+  },
   async createHousekeepingTask(payload = {}) {
     const room = mockOperationRooms.find((item) => item.id === payload.roomId)
     if (!room) throw new Error('Không tìm thấy phòng.')

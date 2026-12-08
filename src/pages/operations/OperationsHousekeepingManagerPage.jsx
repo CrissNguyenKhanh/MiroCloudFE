@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api, getErrorMessage } from '../../api'
 import { EmptyState, ErrorState, LoadingState } from '../../components/common/States'
 import { useAuth } from '../../contexts/AuthContext'
 import { useToast } from '../../contexts/ToastContext'
 import useDialogAccessibility from '../../hooks/useDialogAccessibility'
+import { getLocaleTag } from '../../i18n/format'
 import { addDays, todayISO } from '../../utils/date'
 import { loadRoomBookingWarnings } from './bookingWarnings'
 
@@ -12,6 +14,8 @@ const taskPriorities = ['LOW', 'NORMAL', 'HIGH', 'URGENT']
 const taskStatuses = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']
 
 export default function OperationsHousekeepingManagerPage() {
+  const { t, i18n } = useTranslation('operations')
+  const locale = getLocaleTag(i18n.resolvedLanguage)
   const { user: currentUser } = useAuth()
   const { showToast } = useToast()
   const [tasks, setTasks] = useState([])
@@ -27,7 +31,9 @@ export default function OperationsHousekeepingManagerPage() {
   const [modal, setModal] = useState('')
   const [editingTask, setEditingTask] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [bookingWarnings, setBookingWarnings] = useState([]); const [warningLoading, setWarningLoading] = useState(false); const [warningError, setWarningError] = useState('')
+  const [bookingWarnings, setBookingWarnings] = useState([])
+  const [warningLoading, setWarningLoading] = useState(false)
+  const [warningError, setWarningError] = useState('')
   const [form, setForm] = useState({ roomId: '', taskType: 'STAY_OVER', priority: 'NORMAL', assignedTo: '', dueAt: '', notes: '' })
   const dialogRef = useDialogAccessibility({ open: Boolean(modal), onClose: () => setModal(''), closeDisabled: busy })
   const requestIdRef = useRef(0)
@@ -35,7 +41,6 @@ export default function OperationsHousekeepingManagerPage() {
   const filtersRef = useRef(null)
   const filtersKeyRef = useRef('')
   const filters = { status, taskType, priority, assignedFilter, assigneeSearch }
-  const canListUsers = String(currentUser?.role ?? '').toUpperCase() === 'ADMIN'
   const filtersKey = JSON.stringify(filters)
   filtersRef.current = filters
   filtersKeyRef.current = filtersKey
@@ -52,26 +57,26 @@ export default function OperationsHousekeepingManagerPage() {
     if (current.assignedFilter === 'SPECIFIC' && current.assigneeSearch.trim()) params.assignedTo = current.assigneeSearch.trim()
     setLoading(true); setError('')
     try {
-      const [taskRows, roomResult, usersResult] = await Promise.all([
-        api.operations.getHousekeepingTasks(params), api.operations.getOperationRooms(),
-        canListUsers ? api.identity?.adminListUsers?.().catch(() => null) : null,
+      const [taskRows, roomResult, staffResult] = await Promise.all([
+        api.operations.getHousekeepingTasks(params),
+        api.operations.getOperationRooms(),
+        api.operations.getHousekeepingStaff?.().catch(() => []) ?? Promise.resolve([]),
       ])
       if (requestId !== requestIdRef.current || queryKey !== filtersKeyRef.current) return
-      setTasks(taskRows); setRooms(roomResult.rooms ?? [])
-      const apiStaff = (usersResult?.data ?? []).filter(
-        (item) =>
-          String(item.status ?? '').toUpperCase() === 'ACTIVE' &&
-          ['HOUSEKEEPING', 'MANAGER', 'ADMIN'].includes(String(item.role ?? '').toUpperCase()),
-      )
+      setTasks(taskRows)
+      setRooms(roomResult.rooms ?? [])
+      const apiStaff = Array.isArray(staffResult)
+        ? staffResult.filter((item) => item?.id)
+        : []
       setStaffMembers(apiStaff)
     } catch (reason) {
       if (requestId === requestIdRef.current && queryKey === filtersKeyRef.current) {
-        setError(getErrorMessage(reason, 'Không thể tải công việc buồng phòng.'))
+        setError(getErrorMessage(reason, t('housekeepingManager.loadError')))
       }
     } finally {
       if (requestId === requestIdRef.current && queryKey === filtersKeyRef.current) setLoading(false)
     }
-  }, [canListUsers])
+  }, [t])
 
   useEffect(() => {
     load()
@@ -89,30 +94,43 @@ export default function OperationsHousekeepingManagerPage() {
     setBookingWarnings([]); setWarningError(''); setWarningLoading(true)
     loadRoomBookingWarnings(api, form.roomId, warningStartDate, warningEndDate)
       .then((warnings) => { if (requestId === warningRequestIdRef.current) setBookingWarnings(warnings) })
-      .catch(() => { if (requestId === warningRequestIdRef.current) setWarningError('Kh\u00f4ng th\u1ec3 ki\u1ec3m tra l\u1ecbch ph\u00f2ng l\u00fac n\u00e0y.') })
+      .catch(() => { if (requestId === warningRequestIdRef.current) setWarningError(t('common.scheduleCheckError')) })
       .finally(() => { if (requestId === warningRequestIdRef.current) setWarningLoading(false) })
     return () => { if (requestId === warningRequestIdRef.current) warningRequestIdRef.current += 1 }
-  }, [modal, form.roomId, warningStartDate, warningEndDate])
+  }, [modal, form.roomId, warningStartDate, warningEndDate, t])
 
   const staffOptions = useMemo(() => {
     const byId = new Map()
     for (const member of staffMembers) {
-      byId.set(member.id, { id: member.id, label: `${member.fullName || member.email} (${String(member.role ?? '').toUpperCase()})` })
+      const roleKey = String(member.role ?? 'HOUSEKEEPING').toUpperCase()
+      const roleLabel = t(`enums.roles.${roleKey}`, { defaultValue: roleKey })
+      byId.set(member.id, {
+        id: member.id,
+        label: `${member.fullName || t('common.staffFallback', { id: String(member.id).slice(0, 8) })} (${roleLabel})`,
+      })
     }
     if (currentUser?.id && !byId.has(currentUser.id)) {
-      byId.set(currentUser.id, { id: currentUser.id, label: `${currentUser.fullName || currentUser.email || 'Tôi'} (${String(currentUser.role ?? '').toUpperCase()})` })
+      const roleKey = String(currentUser.role ?? '').toUpperCase()
+      const roleLabel = t(`enums.roles.${roleKey}`, { defaultValue: roleKey })
+      byId.set(currentUser.id, {
+        id: currentUser.id,
+        label: `${currentUser.fullName || currentUser.email || t('common.me')} (${roleLabel})`,
+      })
     }
     for (const task of tasks) {
       if (task.assignedTo && !byId.has(task.assignedTo)) {
-        byId.set(task.assignedTo, { id: task.assignedTo, label: `Nhân viên #${String(task.assignedTo).slice(0, 8)}` })
+        byId.set(task.assignedTo, {
+          id: task.assignedTo,
+          label: t('common.staffFallback', { id: String(task.assignedTo).slice(0, 8) }),
+        })
       }
     }
     return [...byId.values()]
-  }, [currentUser, staffMembers, tasks])
+  }, [currentUser, staffMembers, t, tasks])
 
   const formatAssignee = (assignedTo) => {
-    if (!assignedTo) return 'Chưa phân công'
-    return staffOptions.find((item) => item.id === assignedTo)?.label ?? `Nhân viên #${String(assignedTo).slice(0, 8)}`
+    if (!assignedTo) return t('common.unassigned')
+    return staffOptions.find((item) => item.id === assignedTo)?.label ?? t('common.staffFallback', { id: String(assignedTo).slice(0, 8) })
   }
 
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }))
@@ -123,8 +141,10 @@ export default function OperationsHousekeepingManagerPage() {
   }
   const openAssign = (task) => {
     setEditingTask(task)
-    setForm({ roomId: task.roomId, taskType: task.taskType, priority: task.priority,
-      assignedTo: task.assignedTo ?? '', dueAt: task.dueAt ? new Date(task.dueAt).toISOString().slice(0, 16) : '', notes: task.notes ?? '' })
+    setForm({
+      roomId: task.roomId, taskType: task.taskType, priority: task.priority,
+      assignedTo: task.assignedTo ?? '', dueAt: task.dueAt ? new Date(task.dueAt).toISOString().slice(0, 16) : '', notes: task.notes ?? '',
+    })
     setModal('assign')
   }
   const saveTask = async (event) => {
@@ -140,46 +160,65 @@ export default function OperationsHousekeepingManagerPage() {
       if (modal === 'create') createdTask = await api.operations.createHousekeepingTask({ ...payload, roomId: form.roomId })
       else await api.operations.assignHousekeepingTask(editingTask.id, { assignedTo: payload.assignedTo, priority: payload.priority })
       const warnings = createdTask?.warnings ?? []
-      if (warnings.length) showToast(`L\u01b0u \u00fd: ${warnings.map((item) => `${item.warningType === 'ARRIVING' ? 's\u1ebd nh\u1eadn ph\u00f2ng' : '\u0111ang l\u01b0u tr\u00fa'} (${item.bookingCode})`).join(', ')} trong ng\u00e0y l\u00e0m nhi\u1ec7m v\u1ee5.`, 'info')
-      else showToast(modal === 'create' ? 'Đã tạo nhiệm vụ buồng phòng.' : 'Đã cập nhật phân công nhiệm vụ.')
+      if (warnings.length) {
+        const items = warnings
+          .map((item) => `${item.warningType === 'ARRIVING' ? t('common.warningArrivingShort') : t('common.warningOccupiedShort')} (${item.bookingCode})`)
+          .join(', ')
+        showToast(t('housekeepingManager.toastWarning', { items }), 'info')
+      } else {
+        showToast(modal === 'create' ? t('housekeepingManager.toastCreated') : t('housekeepingManager.toastAssigned'))
+      }
       setModal('')
       await load()
-    } catch (reason) { showToast(getErrorMessage(reason, 'Không thể lưu nhiệm vụ.'), 'error') }
-    finally { setBusy(false) }
+    } catch (reason) {
+      showToast(getErrorMessage(reason, t('housekeepingManager.toastSaveError')), 'error')
+    } finally {
+      setBusy(false)
+    }
   }
   const cancelTask = async (task) => {
     setBusy(true)
     try {
       await api.operations.updateHousekeepingTaskStatus(task.id, { status: 'CANCELLED' })
-      showToast('Đã hủy nhiệm vụ.')
+      showToast(t('housekeepingManager.toastCancelled'))
       await load()
-    } catch (reason) { showToast(getErrorMessage(reason, 'Không thể hủy nhiệm vụ.'), 'error') }
-    finally { setBusy(false) }
+    } catch (reason) {
+      showToast(getErrorMessage(reason, t('housekeepingManager.toastCancelError')), 'error')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return <div className="admin-page operations-housekeeping-manager">
-    <div className="admin-page__header"><div><span className="eyebrow">VẬN HÀNH · QUẢN LÝ CÔNG VIỆC</span><h1>Nhiệm vụ buồng phòng</h1><p>Tạo, lọc và phân công công việc cho nhân viên.</p></div><button className="button button--primary" type="button" onClick={openCreate}>Tạo nhiệm vụ</button></div>
-    <section className="operations-front-desk__filters" aria-label="Bộ lọc công việc buồng phòng">
-      <label>Trạng thái<select aria-label="Lọc trạng thái nhiệm vụ" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Tất cả</option>{taskStatuses.map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label>Loại công việc<select aria-label="Lọc loại công việc" value={taskType} onChange={(event) => setTaskType(event.target.value)}><option value="">Tất cả</option>{taskTypes.map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label>Ưu tiên<select aria-label="Lọc độ ưu tiên" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="">Tất cả</option>{taskPriorities.map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label>Người được giao<select aria-label="Lọc người được giao" value={assignedFilter} onChange={(event) => setAssignedFilter(event.target.value)}><option value="ALL">Tất cả</option><option value="UNASSIGNED">Chưa phân công</option><option value="SPECIFIC">Chọn nhân viên</option></select></label>
-      {assignedFilter === 'SPECIFIC' && <label>Nhân viên<select aria-label="Nhân viên được giao" value={assigneeSearch} onChange={(event) => setAssigneeSearch(event.target.value)}><option value="">-- Chọn nhân viên --</option>{staffOptions.map((staff) => <option key={staff.id} value={staff.id}>{staff.label}</option>)}</select></label>}
+    <div className="admin-page__header">
+      <div>
+        <span className="eyebrow">{t('common.eyebrowWorkManager')}</span>
+        <h1>{t('housekeepingManager.title')}</h1>
+        <p>{t('housekeepingManager.subtitle')}</p>
+      </div>
+      <button className="button button--primary" type="button" onClick={openCreate}>{t('housekeepingManager.createButton')}</button>
+    </div>
+    <section className="operations-front-desk__filters" aria-label={t('housekeepingManager.filtersAria')}>
+      <label>{t('housekeepingManager.filterStatus')}<select aria-label={t('housekeepingManager.filterStatusAria')} value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{t('common.all')}</option>{taskStatuses.map((value) => <option key={value} value={value}>{t(`enums.taskStatus.${value}`, { defaultValue: value })}</option>)}</select></label>
+      <label>{t('housekeepingManager.filterTaskType')}<select aria-label={t('housekeepingManager.filterTaskTypeAria')} value={taskType} onChange={(event) => setTaskType(event.target.value)}><option value="">{t('common.all')}</option>{taskTypes.map((value) => <option key={value} value={value}>{t(`enums.taskType.${value}`, { defaultValue: value })}</option>)}</select></label>
+      <label>{t('housekeepingManager.filterPriority')}<select aria-label={t('housekeepingManager.filterPriorityAria')} value={priority} onChange={(event) => setPriority(event.target.value)}><option value="">{t('common.all')}</option>{taskPriorities.map((value) => <option key={value} value={value}>{t(`enums.priority.${value}`, { defaultValue: value })}</option>)}</select></label>
+      <label>{t('housekeepingManager.filterAssigneeGroup')}<select aria-label={t('housekeepingManager.filterAssigneeGroupAria')} value={assignedFilter} onChange={(event) => setAssignedFilter(event.target.value)}><option value="ALL">{t('common.all')}</option><option value="UNASSIGNED">{t('common.unassigned')}</option><option value="SPECIFIC">{t('housekeepingManager.filterAssigneeSpecific')}</option></select></label>
+      {assignedFilter === 'SPECIFIC' && <label>{t('housekeepingManager.filterStaffLabel')}<select aria-label={t('housekeepingManager.filterStaffAria')} value={assigneeSearch} onChange={(event) => setAssigneeSearch(event.target.value)}><option value="">{t('common.selectStaffPlaceholder')}</option>{staffOptions.map((staff) => <option key={staff.id} value={staff.id}>{staff.label}</option>)}</select></label>}
     </section>
     {error && <ErrorState message={error} onRetry={load} />}
-    {loading && <LoadingState label="Đang tải công việc buồng phòng…" />}
-    {!loading && !error && tasks.length === 0 && <EmptyState title="Chưa có nhiệm vụ" message="Tạo nhiệm vụ mới hoặc thử thay đổi bộ lọc." />}
-    {!loading && !error && tasks.length > 0 && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Phòng</th><th>Công việc</th><th>Ưu tiên</th><th>Người phụ trách</th><th>Hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-      {tasks.map((task) => <tr key={task.id}><td>{task.roomNumber} · {task.roomName} · tầng {task.floor ?? '—'}</td><td>{task.taskType}</td><td>{task.priority}</td><td>{formatAssignee(task.assignedTo)}</td><td>{task.dueAt ? new Date(task.dueAt).toLocaleString('vi-VN') : '—'}</td><td>{task.status}</td><td className="operations-housekeeping__actions">{['PENDING', 'IN_PROGRESS'].includes(task.status) && <><button className="button button--small button--outline" type="button" disabled={busy} onClick={() => openAssign(task)}>Phân công</button><button className="button button--small button--danger" type="button" disabled={busy} onClick={() => cancelTask(task)}>Hủy</button></>}</td></tr>)}
+    {loading && <LoadingState label={t('housekeepingManager.loading')} />}
+    {!loading && !error && tasks.length === 0 && <EmptyState title={t('housekeepingManager.emptyTitle')} message={t('housekeepingManager.emptyMessage')} />}
+    {!loading && !error && tasks.length > 0 && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>{t('housekeepingManager.colRoom')}</th><th>{t('housekeepingManager.colWork')}</th><th>{t('housekeepingManager.colPriority')}</th><th>{t('housekeepingManager.colAssignee')}</th><th>{t('housekeepingManager.colDue')}</th><th>{t('housekeepingManager.colStatus')}</th><th>{t('housekeepingManager.colAction')}</th></tr></thead><tbody>
+      {tasks.map((task) => <tr key={task.id}><td>{task.roomNumber} · {task.roomName} · {t('common.floorShort', { floor: task.floor ?? '—' })}</td><td>{t(`enums.taskType.${task.taskType}`, { defaultValue: task.taskType })}</td><td>{t(`enums.priority.${task.priority}`, { defaultValue: task.priority })}</td><td>{formatAssignee(task.assignedTo)}</td><td>{task.dueAt ? new Date(task.dueAt).toLocaleString(locale) : '—'}</td><td>{t(`enums.taskStatus.${task.status}`, { defaultValue: task.status })}</td><td className="operations-housekeeping__actions">{['PENDING', 'IN_PROGRESS'].includes(task.status) && <><button className="button button--small button--outline" type="button" disabled={busy} onClick={() => openAssign(task)}>{t('housekeepingManager.assignButton')}</button><button className="button button--small button--danger" type="button" disabled={busy} onClick={() => cancelTask(task)}>{t('housekeepingManager.cancelButton')}</button></>}</td></tr>)}
     </tbody></table></div>}
-    {modal && <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setModal('') }}><section ref={dialogRef} tabIndex={-1} className="operations-detail operations-housekeeping__dialog" role="dialog" aria-modal="true" aria-labelledby="housekeeping-task-dialog-title"><button className="operations-detail__close" type="button" disabled={busy} onClick={() => setModal('')} aria-label="Đóng biểu mẫu">×</button><span className="eyebrow">BUỒNG PHÒNG</span><h2 id="housekeeping-task-dialog-title">{modal === 'create' ? 'Tạo nhiệm vụ' : `Phân công ${editingTask?.roomNumber}`}</h2><form onSubmit={saveTask} className="operations-housekeeping__form">
-      {modal === 'create' && <label>Phòng<select required value={form.roomId} onChange={(event) => updateForm('roomId', event.target.value)}><option value="">Chọn phòng</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.roomNumber} · {room.name}</option>)}</select></label>}
-      {modal === 'create' && <label>Loại công việc<select value={form.taskType} onChange={(event) => updateForm('taskType', event.target.value)}>{taskTypes.map((value) => <option key={value}>{value}</option>)}</select></label>}
-      {modal === 'create' && <label>Hạn hoàn thành<input type="datetime-local" value={form.dueAt} onChange={(event) => updateForm('dueAt', event.target.value)} /></label>}{warningLoading && <p className="inline-notice" role="status">{'\u0110ang ki\u1ec3m tra l\u1ecbch ph\u00f2ng...'}</p>}{warningError && <p className="inline-notice inline-notice--warning" role="alert">{warningError}</p>}{bookingWarnings.length > 0 && <div className="inline-notice inline-notice--warning" role="alert"><strong>{'\u26a0 L\u01b0u ý: ph\u00f2ng c\u00f3 booking trong ng\u00e0y l\u00e0m nhi\u1ec7m v\u1ee5.'}</strong><ul>{bookingWarnings.map((item) => <li key={item.bookingId}>{item.warningType === 'ARRIVING' ? 'D\u1ef1 ki\u1ebfn nh\u1eadn ph\u00f2ng' : '\u0110ang c\u00f3 kh\u00e1ch l\u01b0u tr\u00fa'} - {item.bookingCode} ({item.checkInDate} - {item.checkOutDate})</li>)}</ul></div>}
-      <label>Độ ưu tiên<select value={form.priority} onChange={(event) => updateForm('priority', event.target.value)}>{taskPriorities.map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label>Nhân viên phụ trách<select aria-label="Chọn nhân viên phụ trách" value={form.assignedTo} onChange={(event) => updateForm('assignedTo', event.target.value)}><option value="">Chưa phân công</option>{staffOptions.map((staff) => <option key={staff.id} value={staff.id}>{staff.label}</option>)}</select></label>
-      {modal === 'create' && <label>Ghi chú<textarea value={form.notes} onChange={(event) => updateForm('notes', event.target.value)} rows={3} /></label>}
-      <div className="operations-detail__actions"><button className="button button--outline" type="button" disabled={busy} onClick={() => setModal('')}>Đóng</button><button className="button button--primary" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : modal === 'create' ? 'Tạo nhiệm vụ' : 'Lưu phân công'}</button></div>
+    {modal && <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setModal('') }}><section ref={dialogRef} tabIndex={-1} className="operations-detail operations-housekeeping__dialog" role="dialog" aria-modal="true" aria-labelledby="housekeeping-task-dialog-title"><button className="operations-detail__close" type="button" disabled={busy} onClick={() => setModal('')} aria-label={t('housekeepingManager.dialogCloseAria')}>×</button><span className="eyebrow">{t('housekeepingManager.dialogEyebrow')}</span><h2 id="housekeeping-task-dialog-title">{modal === 'create' ? t('housekeepingManager.dialogCreateTitle') : t('housekeepingManager.dialogAssignTitle', { room: editingTask?.roomNumber })}</h2><form onSubmit={saveTask} className="operations-housekeeping__form">
+      {modal === 'create' && <label>{t('housekeepingManager.fieldRoom')}<select required value={form.roomId} onChange={(event) => updateForm('roomId', event.target.value)}><option value="">{t('common.selectRoom')}</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.roomNumber} · {room.name}</option>)}</select></label>}
+      {modal === 'create' && <label>{t('housekeepingManager.fieldTaskType')}<select value={form.taskType} onChange={(event) => updateForm('taskType', event.target.value)}>{taskTypes.map((value) => <option key={value} value={value}>{t(`enums.taskType.${value}`, { defaultValue: value })}</option>)}</select></label>}
+      {modal === 'create' && <label>{t('housekeepingManager.fieldDueAt')}<input type="datetime-local" value={form.dueAt} onChange={(event) => updateForm('dueAt', event.target.value)} /></label>}{warningLoading && <p className="inline-notice" role="status">{t('common.checkingSchedule')}</p>}{warningError && <p className="inline-notice inline-notice--warning" role="alert">{warningError}</p>}{bookingWarnings.length > 0 && <div className="inline-notice inline-notice--warning" role="alert"><strong>{t('housekeepingManager.warningTitle')}</strong><ul>{bookingWarnings.map((item) => <li key={item.bookingId}>{item.warningType === 'ARRIVING' ? t('common.warningArriving') : t('common.warningOccupied')} - {item.bookingCode} ({item.checkInDate} - {item.checkOutDate})</li>)}</ul></div>}
+      <label>{t('housekeepingManager.fieldPriority')}<select value={form.priority} onChange={(event) => updateForm('priority', event.target.value)}>{taskPriorities.map((value) => <option key={value} value={value}>{t(`enums.priority.${value}`, { defaultValue: value })}</option>)}</select></label>
+      <label>{t('housekeepingManager.fieldAssignee')}<select aria-label={t('housekeepingManager.fieldAssigneeAria')} value={form.assignedTo} onChange={(event) => updateForm('assignedTo', event.target.value)}><option value="">{t('common.unassigned')}</option>{staffOptions.map((staff) => <option key={staff.id} value={staff.id}>{staff.label}</option>)}</select></label>
+      {modal === 'create' && <label>{t('housekeepingManager.fieldNotes')}<textarea value={form.notes} onChange={(event) => updateForm('notes', event.target.value)} rows={3} /></label>}
+      <div className="operations-detail__actions"><button className="button button--outline" type="button" disabled={busy} onClick={() => setModal('')}>{t('common.close')}</button><button className="button button--primary" type="submit" disabled={busy}>{busy ? t('common.saving') : modal === 'create' ? t('housekeepingManager.createButton') : t('housekeepingManager.saveAssignButton')}</button></div>
     </form></section></div>}
   </div>
 }

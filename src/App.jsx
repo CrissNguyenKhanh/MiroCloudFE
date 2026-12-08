@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import MainLayout from "./layouts/MainLayout";
 import AdminLayout from "./layouts/AdminLayout";
 import DashboardLayout from "./shared/layouts/DashboardLayout";
@@ -59,6 +60,11 @@ const OperationsMaintenancePage = lazy(() => import("./pages/operations/Operatio
 const OperationsStayRequestsPage = lazy(() => import("./pages/operations/OperationsStayRequestsPage"));
 const OperationsAnalyticsPage = lazy(() => import("./pages/operations/OperationsAnalyticsPage"));
 const OperationsLogsPage = lazy(() => import("./pages/operations/OperationsLogsPage"));
+
+function OperationsFallback({ labelKey }) {
+  const { t } = useTranslation("operations");
+  return <LoadingState label={t(labelKey)} />;
+}
 
 function LogoutResetWatcher() {
   const location = useLocation();
@@ -225,7 +231,7 @@ export default function App() {
           <Route
             path="calendar"
             element={
-              <Suspense fallback={<LoadingState label="Đang tải lịch đặt phòng…" />}>
+              <Suspense fallback={<OperationsFallback labelKey="calendar.loading" />}>
                 <OperationsCalendarPage />
               </Suspense>
             }
@@ -233,7 +239,7 @@ export default function App() {
           <Route
             path="front-desk"
             element={
-              <Suspense fallback={<LoadingState label="Đang tải danh sách khách…" />}>
+              <Suspense fallback={<OperationsFallback labelKey="frontDesk.loading" />}>
                 <OperationsFrontDeskPage />
               </Suspense>
             }
@@ -241,7 +247,7 @@ export default function App() {
           <Route
             path="stays"
             element={
-              <Suspense fallback={<LoadingState label="Đang tải danh sách lưu trú…" />}>
+              <Suspense fallback={<OperationsFallback labelKey="stays.loading" />}>
                 <OperationsStaysPage />
               </Suspense>
             }
@@ -249,7 +255,7 @@ export default function App() {
           <Route
             path="maintenance"
             element={
-              <Suspense fallback={<LoadingState label="Đang tải yêu cầu bảo trì…" />}>
+              <Suspense fallback={<OperationsFallback labelKey="maintenance.loading" />}>
                 <OperationsMaintenancePage />
               </Suspense>
             }
@@ -257,7 +263,7 @@ export default function App() {
           <Route
             path="requests"
             element={
-              <Suspense fallback={<LoadingState label="Đang tải yêu cầu lưu trú…" />}>
+              <Suspense fallback={<OperationsFallback labelKey="stayRequests.loading" />}>
                 <OperationsStayRequestsPage />
               </Suspense>
             }
@@ -265,7 +271,7 @@ export default function App() {
           <Route
             path="analytics"
             element={
-              <Suspense fallback={<LoadingState label="Đang tải thống kê sử dụng…" />}>
+              <Suspense fallback={<OperationsFallback labelKey="analytics.loading" />}>
                 <OperationsAnalyticsPage />
               </Suspense>
             }
@@ -273,7 +279,7 @@ export default function App() {
           <Route
             path="logs"
             element={
-              <Suspense fallback={<LoadingState label="Đang tải lịch sử vận hành…" />}>
+              <Suspense fallback={<OperationsFallback labelKey="logs.loading" />}>
                 <OperationsLogsPage />
               </Suspense>
             }

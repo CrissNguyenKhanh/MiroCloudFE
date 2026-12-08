@@ -127,6 +127,7 @@ export function Drawer({
   subtitle = '',
   side = 'right',
   size = 'md',
+  closeLabel = 'Đóng ngăn chi tiết',
   closeDisabled = false,
   footer = null,
   children,
@@ -159,7 +160,7 @@ export function Drawer({
             {title && <h2 id={titleId}>{title}</h2>}
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <IconButton label="Đóng ngăn chi tiết" onClick={onClose} disabled={closeDisabled}>
+          <IconButton label={closeLabel} onClick={onClose} disabled={closeDisabled}>
             <X size={18} aria-hidden="true" />
           </IconButton>
         </div>

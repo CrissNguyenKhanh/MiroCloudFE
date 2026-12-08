@@ -5,11 +5,13 @@ import authVi from "./locales/vi/auth.json";
 import accountVi from "./locales/vi/account.json";
 import supportVi from "./locales/vi/support.json";
 import adminVi from "./locales/vi/admin.json";
+import operationsVi from "./locales/vi/operations.json";
 import commonEn from "./locales/en/common.json";
 import authEn from "./locales/en/auth.json";
 import accountEn from "./locales/en/account.json";
 import supportEn from "./locales/en/support.json";
 import adminEn from "./locales/en/admin.json";
+import operationsEn from "./locales/en/operations.json";
 
 export const SUPPORTED_LANGUAGES = ["vi", "en"];
 export const DEFAULT_LANGUAGE = "vi";
@@ -62,6 +64,7 @@ export const i18nResources = {
     account: accountVi,
     support: supportVi,
     admin: adminVi,
+    operations: operationsVi,
   },
   en: {
     common: commonEn,
@@ -69,6 +72,7 @@ export const i18nResources = {
     account: accountEn,
     support: supportEn,
     admin: adminEn,
+    operations: operationsEn,
   },
 };
 
@@ -81,7 +85,7 @@ if (!i18n.isInitialized) {
     fallbackLng: DEFAULT_LANGUAGE,
     supportedLngs: SUPPORTED_LANGUAGES,
     defaultNS: "common",
-    ns: ["common", "auth", "account", "support", "admin"],
+    ns: ["common", "auth", "account", "support", "admin", "operations"],
     interpolation: {
       escapeValue: false,
     },

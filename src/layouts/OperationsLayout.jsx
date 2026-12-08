@@ -1,10 +1,12 @@
+import { useTranslation } from "react-i18next";
 import DashboardLayout from "../shared/layouts/DashboardLayout";
 
 export default function OperationsLayout() {
+  const { t } = useTranslation("common");
   return (
     <DashboardLayout
-      portalTitle="Hotel Operations"
-      navAriaLabel="Điều hướng vận hành"
+      portalTitle={t("navGroups.operations")}
+      navAriaLabel={t("portals.operationsNavAria")}
     />
   );
 }
