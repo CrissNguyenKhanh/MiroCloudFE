@@ -28,6 +28,7 @@ import {
 import RoomReviews from "../components/reviews/RoomReviews";
 import RoomMediaGallery from "../components/media/RoomMediaGallery";
 import RoomCard from "../components/rooms/RoomCard";
+import { useAuth } from "../contexts/AuthContext";
 import {
   formatCurrency,
   formatDateVN,
@@ -66,6 +67,7 @@ export default function RoomDetailPage() {
   const [errors, setErrors] = useState({});
   const requestIdRef = useRef(0);
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
 
   const loadRoom = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -239,7 +241,7 @@ export default function RoomDetailPage() {
             <BedDouble /> <strong>{room.bed || "Đang cập nhật"}</strong>
           </span>
           <span>
-            <ShieldCheck /> <strong>Backend xác nhận khi đặt</strong>
+            <ShieldCheck /> <strong>Xác nhận khi đặt phòng</strong>
           </span>
         </div>
       </section>
@@ -303,7 +305,8 @@ export default function RoomDetailPage() {
               <div>
                 <strong>Nhận & trả phòng</strong>
                 <p>
-                  Nhận phòng từ 14:00. Trả phòng trước 12:00 ngày khởi hành.
+                  Nhận phòng từ 14:00 (giờ Việt Nam) vào ngày nhận phòng đã
+                  chọn.
                 </p>
               </div>
               <div>
@@ -311,21 +314,21 @@ export default function RoomDetailPage() {
                 <p>
                   {isMockMode
                     ? "Bản demo áp dụng quy tắc hủy mô phỏng."
-                    : "Khách có thể hủy đến 14:00 ngày trước ngày nhận phòng; backend quyết định cuối cùng."}
+                    : "Bạn có thể tự hủy đến 14:00 ngày trước ngày nhận phòng. Sau thời điểm này, hệ thống không cho phép tự hủy."}
                 </p>
               </div>
               <div>
                 <strong>Khoảng ngày</strong>
                 <p>
-                  Ngày trả phòng không tính là đêm lưu trú — áp dụng quy ước
-                  [nhận, trả).
+                  Ngày trả phòng không tính là đêm lưu trú, nên ngày đó có thể
+                  là ngày nhận phòng của khách khác.
                 </p>
               </div>
               <div>
                 <strong>Giá phòng</strong>
                 <p>
-                  Giá trên giao diện là ước tính; giá cuối cùng đến từ hệ thống
-                  đặt phòng.
+                  Tổng giá bằng giá mỗi đêm nhân số đêm lưu trú. Giá cuối cùng
+                  được xác nhận khi bạn hoàn tất đặt phòng.
                 </p>
               </div>
             </div>
@@ -416,12 +419,15 @@ export default function RoomDetailPage() {
             >
               {refreshing
                 ? "Đang kiểm tra…"
-                : isUnavailable
-                  ? "Khoảng ngày đã kín"
-                  : "Tiếp tục đặt phòng"}
+                : room.isBookable === false
+                  ? "Phòng tạm ngừng nhận đặt"
+                  : isUnavailable
+                    ? "Khoảng ngày đã kín"
+                    : "Tiếp tục đặt phòng"}
             </button>
             <p className="booking-panel__assurance">
               <Check size={15} /> Bạn chưa bị tính phí ở bước này.
+              {!isAuthenticated && " Bạn sẽ đăng nhập ở bước tiếp theo."}
             </p>
           </form>
         </aside>
