@@ -1536,11 +1536,15 @@ export function createMockApi() {
         const result = paginated(rooms, filters, 12);
         const { checkIn, checkOut } = validateDatePair(filters);
         if (checkIn && checkOut) {
-          Object.assign(result.meta, {
-            checkIn,
-            checkOut,
-            nights: calculateNights(checkIn, checkOut),
-          });
+          const nights = calculateNights(checkIn, checkOut);
+          Object.assign(result.meta, { checkIn, checkOut, nights });
+          // Giống backend thật: phòng trong kết quả kèm số đêm, tổng giá và còn trống.
+          result.data = result.data.map((room) => ({
+            ...room,
+            nights,
+            totalPrice: room.pricePerNight * nights,
+            available: true,
+          }));
         }
         return result;
       },

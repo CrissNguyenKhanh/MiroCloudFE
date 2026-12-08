@@ -80,6 +80,16 @@ export default function SearchPage() {
     }
   }, [loadRooms])
 
+  // Đổi trang thì cuộn lại đầu danh sách (không cuộn ở lần hiển thị đầu tiên).
+  const resultsRef = useRef(null)
+  const previousPageRef = useRef(null)
+  useEffect(() => {
+    if (previousPageRef.current !== null && previousPageRef.current !== searchValues.page) {
+      resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    }
+    previousPageRef.current = searchValues.page
+  }, [searchValues.page])
+
   const updateParams = (updates, { resetPage = false } = {}) => {
     const next = new URLSearchParams(searchParams)
     Object.entries(updates).forEach(([key, value]) => {
@@ -109,6 +119,7 @@ export default function SearchPage() {
   const total = Number(meta?.total)
   const hasKnownTotal = Number.isFinite(total) && total >= 0
   const resultCount = hasKnownTotal ? total : rooms.length
+  const totalPages = hasKnownTotal ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null
   const hasPrevious = searchValues.page > 1
   const hasNext = hasKnownTotal
     ? searchValues.page * PAGE_SIZE < total
@@ -124,7 +135,7 @@ export default function SearchPage() {
         </div>
       </section>
 
-      <section className="section section--search-results">
+      <section className="section section--search-results" ref={resultsRef}>
         <div className="container">
           <div className="results-toolbar">
             <div>
@@ -184,7 +195,7 @@ export default function SearchPage() {
                       <button className="button button--outline" type="button" disabled={!hasPrevious} onClick={() => updateParams({ page: searchValues.page - 1 })}>
                         <ChevronLeft size={17} /> Trang trước
                       </button>
-                      <span>Trang {searchValues.page}</span>
+                      <span>{totalPages ? `Trang ${searchValues.page} / ${totalPages}` : `Trang ${searchValues.page}`}</span>
                       <button className="button button--outline" type="button" disabled={!hasNext} onClick={() => updateParams({ page: searchValues.page + 1 })}>
                         Trang sau <ChevronRight size={17} />
                       </button>
