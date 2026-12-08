@@ -5,6 +5,7 @@ import { createContentHttpApi } from "./content";
 import { createIdentityHttpApi } from "./identity";
 import { createMediaHttpApi } from "./media";
 import { createNotificationsHttpApi } from "./notifications";
+import { createOperationsHttpApi } from "./operations";
 import { createPaymentsHttpApi } from "./payments";
 import { createReviewsHttpApi } from "./reviews";
 import { createRoomsHttpApi } from "./rooms";
@@ -35,6 +36,7 @@ export function createHttpApi(config = apiConfig) {
     notifications: createNotificationsHttpApi(notificationRequest),
     support: createSupportHttpApi(identityRequest),
     content: createContentHttpApi(identityRequest),
+    operations: createOperationsHttpApi(bookingRequest),
   };
 }
 

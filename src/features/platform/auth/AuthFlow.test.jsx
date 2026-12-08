@@ -44,15 +44,15 @@ describe('Authentication, 6-role RBAC routing, and Route Guards', () => {
     await user.click(screen.getByRole('button', { name: 'Lễ tân' }))
     await user.click(screen.getByRole('button', { name: /^Đăng nhập$/i }))
 
-    expect(await screen.findByRole('heading', { name: 'Cổng Quầy Lễ tân' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Tổng quan lễ tân' })).toBeVisible()
     expect(screen.getAllByText(/Nam Lễ tân/i).length).toBeGreaterThan(0)
   }, 15_000)
 
   it('redirects manager, housekeeping, and support demo accounts without hitting 404', async () => {
     const user = userEvent.setup({ delay: null })
     const cases = [
-      { button: 'Manager', heading: 'Cổng Quản lý Khách sạn' },
-      { button: 'Buồng phòng', heading: 'Cổng Buồng phòng' },
+      { button: 'Manager', heading: 'Tổng quan lễ tân' },
+      { button: 'Buồng phòng', heading: 'Nhiệm vụ dọn phòng' },
       { button: 'Hỗ trợ', heading: 'Cổng Hỗ trợ Khách hàng' },
     ]
 
@@ -93,7 +93,7 @@ describe('Authentication, 6-role RBAC routing, and Route Guards', () => {
     renderWithApp('/login')
     await user.click(await screen.findByRole('button', { name: 'Manager' }))
     await user.click(screen.getByRole('button', { name: /^Đăng nhập$/i }))
-    expect(await screen.findByRole('heading', { name: 'Cổng Quản lý Khách sạn' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Tổng quan lễ tân' })).toBeVisible()
 
     // Test PermissionRoute and RoleRoute isolation directly
     render(
@@ -181,7 +181,7 @@ describe('Authentication, 6-role RBAC routing, and Route Guards', () => {
 
     await user.click(screen.getByRole('button', { name: 'Buồng phòng' }))
     await user.click(screen.getByRole('button', { name: /^Đăng nhập$/i }))
-    expect(await screen.findByRole('heading', { name: 'Cổng Buồng phòng' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Nhiệm vụ dọn phòng' })).toBeVisible()
 
     // Explicit sign-out lands cleanly on / without leaking /operations/housekeeping to next user
     await user.click(screen.getByRole('button', { name: /Đăng xuất/i }))

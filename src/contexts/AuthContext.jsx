@@ -27,6 +27,8 @@ import {
 
 const AuthContext = createContext(null);
 const MOCK_SESSION_KEY = "cloudstay.mock-session.v1";
+const OPERATIONS_ROLES = ["RECEPTIONIST", "HOUSEKEEPING", "MANAGER", "ADMIN"];
+const roleOf = (user) => String(user?.role ?? "").toUpperCase();
 
 function normalizeSessionUser(rawUser) {
   if (!rawUser || typeof rawUser !== "object") return null;
@@ -340,6 +342,13 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user),
       isAdmin: Boolean(user) && isAdminRole(role),
       isStaff: Boolean(user) && isStaffRole(role),
+      isOperationsStaff: Boolean(user) && OPERATIONS_ROLES.includes(roleOf(user)),
+      hasAnyRole: (...roles) =>
+        Boolean(user) &&
+        hasAnyRole(
+          role,
+          roles.flat(),
+        ),
       isAuthenticating,
       isInitializing,
       restoreError,

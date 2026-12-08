@@ -361,6 +361,7 @@ export default function DashboardLayout({
         size="sm"
         title="CloudStay Portal"
         eyebrow={translatedRoleLabel}
+        closeLabel={t("nav.closeSidebar")}
         className="dash-mobile-drawer"
       >
         {renderNavGroups(() => setMobileOpen(false))}

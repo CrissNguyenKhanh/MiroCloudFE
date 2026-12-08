@@ -188,7 +188,7 @@ export const ROLE_META = Object.freeze({
     label: 'Lễ tân',
     shortLabel: 'Receptionist',
     tone: 'teal',
-    homeRoute: '/operations/reception',
+    homeRoute: '/operations',
     scope: 'Quầy lễ tân & Lưu trú',
     description: 'Nhân viên quầy lễ tân: thực hiện check-in, check-out, quản lý lưu trú và hỗ trợ đặt phòng tại quầy.',
   },
@@ -218,7 +218,7 @@ export const ROLE_META = Object.freeze({
     label: 'Quản lý khách sạn',
     shortLabel: 'Manager',
     tone: 'navy',
-    homeRoute: '/management',
+    homeRoute: '/operations',
     scope: 'Vận hành & Kinh doanh khách sạn',
     description: 'Quản lý vận hành khách sạn, phòng, đặt phòng, khuyến mãi, dịch vụ và báo cáo. Không quản trị cấu hình nền tảng ADMIN.',
   },
@@ -323,11 +323,30 @@ export function canRoleAccessPath(role, path) {
   if (pathname === '/management' || pathname.startsWith('/management/')) {
     return hasAnyRole(normalized, [ROLES.MANAGER, ROLES.ADMIN])
   }
-  if (pathname === '/operations/reception' || pathname.startsWith('/operations/reception/')) {
-    return hasAnyRole(normalized, [ROLES.RECEPTIONIST, ROLES.MANAGER, ROLES.ADMIN])
+  if (pathname === '/operations/logs' || pathname.startsWith('/operations/logs/')) {
+    return hasAnyRole(normalized, [ROLES.MANAGER, ROLES.ADMIN])
   }
   if (pathname === '/operations/housekeeping' || pathname.startsWith('/operations/housekeeping/')) {
     return hasAnyRole(normalized, [ROLES.HOUSEKEEPING, ROLES.MANAGER, ROLES.ADMIN])
+  }
+  if (
+    pathname === '/operations/rooms' || pathname.startsWith('/operations/rooms/') ||
+    pathname === '/operations/maintenance' || pathname.startsWith('/operations/maintenance/') ||
+    pathname === '/operations/requests' || pathname.startsWith('/operations/requests/')
+  ) {
+    return hasAnyRole(normalized, [ROLES.RECEPTIONIST, ROLES.HOUSEKEEPING, ROLES.MANAGER, ROLES.ADMIN])
+  }
+  if (
+    pathname === '/operations/reception' || pathname.startsWith('/operations/reception/') ||
+    pathname === '/operations/calendar' || pathname.startsWith('/operations/calendar/') ||
+    pathname === '/operations/front-desk' || pathname.startsWith('/operations/front-desk/') ||
+    pathname === '/operations/stays' || pathname.startsWith('/operations/stays/') ||
+    pathname === '/operations/analytics' || pathname.startsWith('/operations/analytics/')
+  ) {
+    return hasAnyRole(normalized, [ROLES.RECEPTIONIST, ROLES.MANAGER, ROLES.ADMIN])
+  }
+  if (pathname === '/operations' || pathname.startsWith('/operations/')) {
+    return hasAnyRole(normalized, [ROLES.RECEPTIONIST, ROLES.HOUSEKEEPING, ROLES.MANAGER, ROLES.ADMIN])
   }
   if (pathname === '/support' || pathname.startsWith('/support/')) {
     return hasAnyRole(normalized, [ROLES.SUPPORT, ROLES.MANAGER, ROLES.ADMIN])

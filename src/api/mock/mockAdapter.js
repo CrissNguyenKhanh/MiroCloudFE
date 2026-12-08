@@ -177,6 +177,8 @@ function presentBooking(
   return clone({
     ...booking,
     room,
+    stayStatus: state.stays?.find((stay) => stay.bookingId === booking.id && stay.status === 'CHECKED_IN')?.status ??
+      (booking.status === 'confirmed' && booking.checkInDate <= todayISO() && booking.checkOutDate > todayISO() ? 'CHECKED_IN' : 'NOT_CHECKED_IN'),
     paymentStatus: paymentStatusFor(state, booking.id),
     ...(includeUser ? { user } : {}),
     canCancel: canCancelBooking(state, booking, {
@@ -205,6 +207,12 @@ function hasBookingConflict(
         booking.checkOutDate,
       ),
   );
+}
+
+function hasMaintenanceConflict(state, roomId, checkInDate, checkOutDate) {
+  return (state.maintenanceRequests ?? []).some((request) => request.roomId === roomId &&
+    ['OPEN', 'IN_PROGRESS'].includes(request.status) && request.blockStartDate &&
+    rangesOverlap(checkInDate, checkOutDate, request.blockStartDate, request.blockEndDate ?? '9999-12-31'))
 }
 
 function validateDatePair(filters) {
@@ -321,7 +329,7 @@ function filterRooms(state, filters = {}, options = {}) {
     if (minPrice !== null && room.pricePerNight < minPrice) return false;
     if (maxPrice !== null && room.pricePerNight > maxPrice) return false;
     if (!roomMatchesText(room, filters.query ?? filters.search)) return false;
-    if (checkIn && hasBookingConflict(state, room.id, checkIn, checkOut))
+    if (checkIn && (hasBookingConflict(state, room.id, checkIn, checkOut) || hasMaintenanceConflict(state, room.id, checkIn, checkOut)))
       return false;
     return true;
   });
@@ -1556,7 +1564,7 @@ export function createMockApi() {
             checkOut,
             nights,
             totalPrice: room.pricePerNight * nights,
-            available: !hasBookingConflict(state, roomId, checkIn, checkOut),
+            available: !hasBookingConflict(state, roomId, checkIn, checkOut) && !hasMaintenanceConflict(state, roomId, checkIn, checkOut),
           };
         }
         return room;
@@ -1573,10 +1581,14 @@ export function createMockApi() {
             ACTIVE_BOOKING_STATUSES.has(booking.status) &&
             rangesOverlap(from, to, booking.checkInDate, booking.checkOutDate),
         );
+        const maintenance = (state.maintenanceRequests ?? []).filter((request) => request.roomId === roomId &&
+          ['OPEN', 'IN_PROGRESS'].includes(request.status) && request.blockStartDate &&
+          rangesOverlap(from, to, request.blockStartDate, request.blockEndDate ?? '9999-12-31'))
         const unavailableDates = [];
-        bookings.forEach((booking) => {
-          let date = booking.checkInDate < from ? from : booking.checkInDate;
-          const end = booking.checkOutDate > to ? to : booking.checkOutDate;
+        [...bookings.map((booking) => ({ from: booking.checkInDate, to: booking.checkOutDate })),
+          ...maintenance.map((request) => ({ from: request.blockStartDate, to: request.blockEndDate ?? '9999-12-31' }))].forEach((range) => {
+          let date = range.from < from ? from : range.from;
+          const end = range.to > to ? to : range.to;
           while (date < end) {
             unavailableDates.push(date);
             date = addDays(date, 1);
@@ -1586,10 +1598,11 @@ export function createMockApi() {
           roomId,
           from,
           to,
-          bookedRanges: bookings.map((booking) => ({
+          bookedRanges: [...bookings.map((booking) => ({
             checkIn: booking.checkInDate,
             checkOut: booking.checkOutDate,
-          })),
+          })), ...maintenance.map((request) => ({ checkIn: request.blockStartDate,
+            checkOut: request.blockEndDate ?? null, maintenanceRequestId: request.id }))],
           unavailableDates: [...new Set(unavailableDates)].sort(),
         };
       },
@@ -1599,7 +1612,7 @@ export function createMockApi() {
         const room = findRoom(state, roomId);
         const { checkIn, checkOut } = validateDatePair(filters);
         const nights = calculateNights(checkIn, checkOut);
-        const available = !hasBookingConflict(state, roomId, checkIn, checkOut);
+        const available = !hasBookingConflict(state, roomId, checkIn, checkOut) && !hasMaintenanceConflict(state, roomId, checkIn, checkOut);
         const otherRooms = available
           ? []
           : filterRooms(state, filters)
@@ -1988,12 +2001,12 @@ export function createMockApi() {
             );
           }
           if (
-            hasBookingConflict(
+            (hasBookingConflict(
               state,
               room.id,
               normalized.checkInDate,
               normalized.checkOutDate,
-            )
+            ) || hasMaintenanceConflict(state, room.id, normalized.checkInDate, normalized.checkOutDate))
           ) {
             throw apiError(
               "Phòng vừa được khách khác đặt trong khoảng thời gian này.",
@@ -2059,6 +2072,37 @@ export function createMockApi() {
           allowAdminCancellation: user.role === "admin",
           includeReviewState: true,
         });
+      },
+
+      async createStayRequest(bookingId, payload = {}) {
+        const user = requireUser()
+        let created
+        updateMockState((state) => {
+          const booking = findBooking(state, bookingId)
+          ensureBookingAccess(booking, user)
+          const hasActiveStay = state.stays?.some((stay) => stay.bookingId === bookingId && stay.status === 'CHECKED_IN') ||
+            (booking.status === 'confirmed' && booking.checkInDate <= todayISO() && booking.checkOutDate > todayISO())
+          if (!hasActiveStay) throw apiError('Yêu cầu chỉ gửi được trong kỳ lưu trú đang hoạt động.', 409, 'STAY_NOT_CHECKED_IN')
+          state.stayRequests ??= []
+          state.operationLogs ??= []
+          created = { id: createId('stay-request'), stayId: state.stays?.find((stay) => stay.bookingId === bookingId)?.id ?? `mock-stay-${bookingId}`,
+            bookingId, roomId: booking.roomId, userId: user.id, category: payload.category, title: normalizeText(payload.title),
+            notes: payload.notes ?? '', status: 'PENDING', handledBy: null, handledAt: null, createdAt: new Date().toISOString() }
+          state.stayRequests.push(created)
+          state.operationLogs.push({ id: createId('log'), actorId: user.id, actorRole: user.role, action: 'STAY_REQUEST_CREATED',
+            entityType: 'STAY_REQUEST', entityId: created.id, roomId: booking.roomId, summary: 'Guest stay request created',
+            metadata: { category: created.category }, createdAt: created.createdAt })
+          return state
+        })
+        return clone(created)
+      },
+
+      async getStayRequests(bookingId) {
+        const user = requireUser()
+        const state = readMockState()
+        const booking = findBooking(state, bookingId)
+        ensureBookingAccess(booking, user)
+        return clone((state.stayRequests ?? []).filter((request) => request.bookingId === bookingId && request.userId === user.id))
       },
 
       async adminList(filters = {}) {

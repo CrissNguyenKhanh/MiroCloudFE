@@ -99,3 +99,14 @@ export function PermissionRoute({ permission, permissions = [], requireAll = fal
 export function AdminRoute({ children }) {
   return <RoleRoute allowedRoles={[ROLES.ADMIN]}>{children}</RoleRoute>;
 }
+
+export function OperationsRoute({ children }) {
+  const { isAuthenticated, isOperationsStaff, isInitializing, restoreError, retrySession } = useAuth();
+  if (isInitializing) return <SessionRestoreLoading />;
+  if (restoreError) {
+    return <SessionRestoreError message={restoreError} onRetry={retrySession} />;
+  }
+  if (!isAuthenticated) return <LoginRedirect />;
+  if (!isOperationsStaff) return <Navigate to="/forbidden" replace />;
+  return children;
+}

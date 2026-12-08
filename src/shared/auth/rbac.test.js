@@ -57,8 +57,8 @@ describe('CloudStay RBAC & role normalization', () => {
   it('resolves role-based destinations and blocks unsafe return URLs', () => {
     expect(getDefaultRouteForRole('customer')).toBe('/')
     expect(getDefaultRouteForRole('admin')).toBe('/admin')
-    expect(getDefaultRouteForRole('manager')).toBe('/management')
-    expect(getDefaultRouteForRole('receptionist')).toBe('/operations/reception')
+    expect(getDefaultRouteForRole('manager')).toBe('/operations')
+    expect(getDefaultRouteForRole('receptionist')).toBe('/operations')
     expect(getDefaultRouteForRole('housekeeping')).toBe('/operations/housekeeping')
     expect(getDefaultRouteForRole('support')).toBe('/support')
 
@@ -72,9 +72,12 @@ describe('CloudStay RBAC & role normalization', () => {
 
     expect(canRoleAccessPath('customer', '/admin')).toBe(false)
     expect(canRoleAccessPath('housekeeping', '/operations/reception')).toBe(false)
+    expect(canRoleAccessPath('housekeeping', '/operations/logs')).toBe(false)
     expect(canRoleAccessPath('receptionist', '/operations/reception')).toBe(true)
+    expect(canRoleAccessPath('receptionist', '/operations/stays')).toBe(true)
+    expect(canRoleAccessPath('manager', '/operations/logs')).toBe(true)
 
-    expect(resolvePostLoginDestination('manager', 'https://evil.com')).toBe('/management')
+    expect(resolvePostLoginDestination('manager', 'https://evil.com')).toBe('/operations')
     expect(resolvePostLoginDestination('receptionist', '/account')).toBe('/account')
     expect(resolvePostLoginDestination('housekeeping', '/forbidden')).toBe('/operations/housekeeping')
     expect(resolvePostLoginDestination('customer', '/admin')).toBe('/admin')

@@ -5,7 +5,7 @@ export const NOTIFICATION_CREATED_EVENT = 'cloudstay:notification-created'
 export const NOTIFICATIONS_CHANGED_EVENT = 'cloudstay:notifications-changed'
 
 const DEFAULT_RECONNECT_DELAYS = [1_000, 2_000, 5_000, 10_000]
-const SUPPORTED_EVENT_TYPES = new Set(['BOOKING_CREATED', 'BOOKING_CANCELLED'])
+const SUPPORTED_EVENT_TYPES = new Set(['BOOKING_CREATED', 'BOOKING_CANCELLED', 'STAY_CHECKED_OUT'])
 
 export function getNotificationWebSocketUrl(baseUrl = apiConfig.notificationBaseUrl) {
   const url = new URL(baseUrl)

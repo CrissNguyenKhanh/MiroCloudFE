@@ -126,10 +126,10 @@ export function formatCurrency(value) {
   }).format(Number(value) || 0)
 }
 
-export function formatDateVN(value, options = {}) {
+export function formatDateVN(value, options = {}, locale = 'vi-VN') {
   const date = parseISODate(value)
   if (!date) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
