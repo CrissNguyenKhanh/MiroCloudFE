@@ -1,0 +1,129 @@
+:root {
+  /* Brand & Hospitality Palette */
+  --cs-navy-950: #0e2230;
+  --cs-navy-900: #142c3c;
+  --cs-navy-800: #203c4b;
+  --cs-navy-700: #2c5165;
+  --cs-navy-600: #39667d;
+
+  --cs-gold-600: #ab8650;
+  --cs-gold-500: #c5a572;
+  --cs-gold-400: #d5bc92;
+  --cs-gold-100: #f6efe2;
+
+  --cs-ivory-50: #fcfbf8;
+  --cs-ivory-100: #f7f4ee;
+  --cs-ivory-200: #eee8dc;
+  --cs-ivory-300: #e2d8c7;
+
+  --cs-surface: #ffffff;
+  --cs-surface-muted: #f8fafc;
+  --cs-surface-admin: #f2f4f3;
+
+  /* Text & Ink */
+  --cs-text-primary: #17212b;
+  --cs-text-secondary: #64748b;
+  --cs-text-muted: #728296;
+  --cs-text-inverse: #ffffff;
+
+  /* Semantic Status */
+  --cs-success: #16a34a;
+  --cs-success-ink: #166534;
+  --cs-success-bg: #ecfdf3;
+  --cs-success-border: #bbf7d0;
+
+  --cs-warning: #d97706;
+  --cs-warning-ink: #92400e;
+  --cs-warning-bg: #fffbeb;
+  --cs-warning-border: #fde68a;
+
+  --cs-danger: #dc2626;
+  --cs-danger-ink: #991b1b;
+  --cs-danger-bg: #fef2f2;
+  --cs-danger-border: #fecaca;
+
+  --cs-info: #2563eb;
+  --cs-info-ink: #1e40af;
+  --cs-info-bg: #eff6ff;
+  --cs-info-border: #bfdbfe;
+
+  /* Borders & Dividers */
+  --cs-border: #e2dfd6;
+  --cs-border-subtle: #ece9e1;
+  --cs-border-strong: #cbd5e1;
+
+  /* Typography */
+  --font-body: "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: "Noto Serif", "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(20, 44, 60, 0.05);
+  --shadow-sm: 0 8px 28px rgba(20, 44, 60, 0.07);
+  --shadow-md: 0 14px 36px rgba(20, 44, 60, 0.11);
+  --shadow-lg: 0 24px 64px rgba(14, 34, 48, 0.16);
+
+  /* Z-index Scale */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-header: 40;
+  --z-dropdown: 60;
+  --z-drawer: 150;
+  --z-modal: 200;
+  --z-toast: 1000;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 3px rgba(197, 165, 114, 0.38);
+
+  /* Legacy Alias Compatibility for Thach & Hien Modules */
+  --navy-950: var(--cs-navy-950);
+  --navy-900: var(--cs-navy-900);
+  --navy-800: var(--cs-navy-800);
+  --navy-700: var(--cs-navy-700);
+  --cream-50: var(--cs-ivory-50);
+  --cream-100: var(--cs-ivory-100);
+  --cream-200: var(--cs-ivory-200);
+  --cream-300: var(--cs-ivory-300);
+  --copper-500: var(--cs-gold-500);
+  --copper-600: var(--cs-gold-600);
+  --sage-500: #6f8f83;
+  --ink: var(--cs-text-primary);
+  --muted: var(--cs-text-secondary);
+  --white: var(--cs-surface);
+  --danger: var(--cs-danger);
+  --success: var(--cs-success);
+  --border: var(--cs-border);
+}

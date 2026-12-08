@@ -1,24 +1,37 @@
-import { asCollection, encodeId, normalizeNotification } from './mapping'
+import { asCollection, encodeId, fromApi, normalizeNotification } from './mapping'
 
 function mapNotificationsCollection(payload) {
   const collection = asCollection(payload, ['notifications'])
   return { ...collection, data: collection.data.map(normalizeNotification) }
 }
 
-function failureDetails(notification, error) {
-  return {
-    id: notification.id,
-    code: error?.code ?? 'MARK_READ_FAILED',
-    status: error?.status,
-    message: error?.message ?? 'Không thể đánh dấu thông báo đã đọc.',
+function listQuery(filters = {}) {
+  const query = {}
+  if (filters.status && ['all', 'read', 'unread'].includes(String(filters.status).toLowerCase())) {
+    query.status = String(filters.status).toLowerCase()
   }
+  if (filters.type && filters.type !== 'all') {
+    query.type = String(filters.type).trim().toUpperCase()
+  }
+  if (filters.page !== undefined) query.page = filters.page
+  if (filters.limit !== undefined) query.limit = filters.limit
+  return query
 }
 
 export function createNotificationsHttpApi(request) {
   const notificationsApi = {
-    async mine() {
-      const response = await request('/api/v1/notifications')
+    async mine(filters = {}) {
+      const query = listQuery(filters)
+      const response = await request('/api/v1/notifications', {
+        ...(Object.keys(query).length ? { query } : {}),
+      })
       return mapNotificationsCollection(response)
+    },
+
+    async unreadCount() {
+      const response = await request('/api/v1/notifications/unread-count')
+      const mapped = fromApi(response)
+      return Number(mapped?.unreadCount ?? 0)
     },
 
     async markRead(id) {
@@ -29,22 +42,15 @@ export function createNotificationsHttpApi(request) {
     },
 
     async markAllRead() {
-      const current = await notificationsApi.mine()
-      const unread = current.data.filter((notification) => !notification.read)
-      const settled = await Promise.allSettled(
-        unread.map((notification) => notificationsApi.markRead(notification.id)),
-      )
-      const failures = settled.flatMap((result, index) =>
-        result.status === 'rejected' ? [failureDetails(unread[index], result.reason)] : [],
-      )
-      const refreshed = unread.length ? await notificationsApi.mine() : current
-
+      const response = await request('/api/v1/notifications/read-all', {
+        method: 'PATCH',
+      })
+      const mapped = fromApi(response) ?? {}
       return {
-        ...refreshed,
-        attemptedCount: unread.length,
-        updatedCount: unread.length - failures.length,
-        failedCount: failures.length,
-        failures,
+        updatedCount: Number(mapped.updatedCount ?? 0),
+        unreadCount: Number(mapped.unreadCount ?? 0),
+        failedCount: 0,
+        failures: [],
       }
     },
   }

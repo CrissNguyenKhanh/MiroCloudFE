@@ -1,4 +1,10 @@
+import { validateAvatarFile } from "../../features/platform/auth/passwordUtils";
 import { DEMO_ACCOUNTS } from "../../data/mockData";
+import {
+  ACCOUNT_ROLES,
+  normalizeRole,
+  STAFF_ROLES,
+} from "../../shared/auth/rbac";
 import {
   addDays,
   calculateNights,
@@ -8,11 +14,14 @@ import {
   validateStay,
 } from "../../utils/date";
 import { isReviewableBooking, REVIEW_LIMITS } from "../../utils/review";
+import { changeAppLanguage, LANGUAGE_STORAGE_KEY } from "../../i18n";
 import { ApiError } from "../errors";
 import { clearApiSession, getApiSession, setApiSession } from "../session";
 import { readMockState, resetMockState, updateMockState } from "./store";
 
 const registeredCredentials = new Map();
+const mockPasswordOverrides = new Map();
+const mockResetTokens = new Map();
 const ACTIVE_BOOKING_STATUSES = new Set(["pending", "confirmed"]);
 const MOCK_MEDIA_TYPES = new Map([
   ["image/jpeg", "image"],
@@ -564,26 +573,183 @@ function bookingCode() {
   return `CS-${random}`;
 }
 
+function sanitizeUser(user) {
+  if (!user) return null;
+  return clone({
+    ...user,
+    role: normalizeRole(user.role) ?? "customer",
+    status: String(user.status ?? "active").toLowerCase(),
+    phone: user.phone ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    preferredLanguage: user.preferredLanguage ?? "vi",
+  });
+}
+
+function appendMockAudit(state, { actor, action, targetType, targetId, metadata = {} }) {
+  state.auditLogs ??= [];
+  state.auditLogs.unshift({
+    id: createId("audit"),
+    actorId: actor?.id ?? null,
+    actorEmail: actor?.email ?? null,
+    actorName: actor?.fullName ?? null,
+    actorRole: actor?.role ?? null,
+    action,
+    targetType,
+    targetId: targetId ? String(targetId) : null,
+    requestId: `mock-req-${Date.now().toString(36)}`,
+    metadata: clone(metadata),
+    createdAt: new Date().toISOString(),
+  });
+}
+
+function presentMockTicket(state, ticket, { includeDetails = false, actorId = null } = {}) {
+  const customer = state.users.find((u) => u.id === ticket.customerId);
+  const assignee = ticket.assignedTo
+    ? state.users.find((u) => u.id === ticket.assignedTo)
+    : null;
+  const messages = Array.isArray(ticket.messages) ? ticket.messages : [];
+  const history = Array.isArray(ticket.history) ? ticket.history : [];
+  const lastReadAt =
+    actorId && ticket.reads && ticket.reads[actorId]
+      ? ticket.reads[actorId]
+      : null;
+  const unreadCount = actorId
+    ? messages.filter(
+        (m) =>
+          m.senderId !== actorId &&
+          (!lastReadAt || String(m.createdAt) > String(lastReadAt)),
+      ).length
+    : Number(ticket.unreadCount ?? 0);
+  const lastMsg = messages.length ? messages[messages.length - 1] : null;
+  const base = {
+    ...ticket,
+    channel: ticket.channel || "TICKET",
+    customerName: customer?.fullName ?? null,
+    customerEmail: customer?.email ?? null,
+    assignedToName: assignee?.fullName ?? null,
+    assignedToEmail: assignee?.email ?? null,
+    unreadCount,
+    lastMessageAt: lastMsg?.createdAt ?? ticket.lastMessageAt ?? ticket.updatedAt ?? null,
+    lastMessagePreview: lastMsg?.body ? String(lastMsg.body).slice(0, 140) : null,
+    messageCount: messages.length,
+  };
+  if (!includeDetails) {
+    const { messages: _m, history: _h, reads: _r, ...summary } = base;
+    return clone(summary);
+  }
+  const { reads: _r, ...detail } = base;
+  return clone({ ...detail, messages, history });
+}
+
+function filterMockTickets(state, filters = {}) {
+  const channel = filters.channel && filters.channel !== "all" ? String(filters.channel).toUpperCase() : null;
+  const unreadOnly = Boolean(filters.unreadOnly ?? filters.unread_only);
+  const status = filters.status && filters.status !== "all" ? String(filters.status).toUpperCase() : null;
+  const category = filters.category && filters.category !== "all" ? String(filters.category).toUpperCase() : null;
+  const priority = filters.priority && filters.priority !== "all" ? String(filters.priority).toUpperCase() : null;
+  const assigned = filters.assigned && filters.assigned !== "all" ? String(filters.assigned) : null;
+  const q = normalizeText(filters.q ?? filters.search ?? filters.query).toLowerCase();
+  const statusRank = { OPEN: 1, IN_PROGRESS: 2, RESOLVED: 3, CLOSED: 4 };
+  const readActorId = filters.customerId || filters.actorId || null;
+
+  return (state.supportTickets ?? [])
+    .map((ticket) => presentMockTicket(state, ticket, { actorId: readActorId }))
+    .filter((ticket) => {
+      if (filters.customerId && ticket.customerId !== filters.customerId) return false;
+      if (channel && ticket.channel !== channel) return false;
+      if (unreadOnly && !(ticket.unreadCount > 0)) return false;
+      if (status && ticket.status !== status) return false;
+      if (category && ticket.category !== category) return false;
+      if (priority && ticket.priority !== priority) return false;
+      if (assigned === "mine" && ticket.assignedTo !== filters.actorId) return false;
+      if (assigned === "unassigned" && ticket.assignedTo !== null) return false;
+      if (assigned && assigned !== "mine" && assigned !== "unassigned" && ticket.assignedTo !== assigned) return false;
+      if (
+        q &&
+        !`${ticket.ticketCode} ${ticket.subject} ${ticket.bookingCode ?? ""} ${ticket.customerName ?? ""} ${ticket.customerEmail ?? ""}`
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const rankDiff = (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9);
+      if (rankDiff !== 0) return rankDiff;
+      return String(b.lastMessageAt ?? b.updatedAt ?? "").localeCompare(String(a.lastMessageAt ?? a.updatedAt ?? ""));
+    });
+}
+
+function validatePhoneValue(phone) {
+  if (phone === null || phone === undefined || phone === "") return null;
+  const trimmed = String(phone).trim();
+  if (!/^[0-9+\-\s()]{8,20}$/.test(trimmed)) {
+    throw apiError("Số điện thoại không hợp lệ", 400, "VALIDATION_ERROR", {
+      phone: "Số điện thoại phải gồm 8–20 ký tự số, khoảng trắng hoặc dấu + - ( ).",
+    });
+  }
+  return trimmed;
+}
+
+function validateAvatarUrlValue(url) {
+  if (url === null || url === undefined || url === "") return null;
+  const trimmed = String(url).trim();
+  if (trimmed.length > 500) {
+    throw apiError("Avatar URL quá dài", 400, "VALIDATION_ERROR", {
+      avatarUrl: "Avatar URL tối đa 500 ký tự.",
+    });
+  }
+  if (/^\/api\/v1\/avatars\/[A-Za-z0-9._-]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("Invalid protocol");
+    }
+    return trimmed;
+  } catch {
+    throw apiError("Avatar URL không hợp lệ", 400, "VALIDATION_ERROR", {
+      avatarUrl: "Avatar URL phải sử dụng giao thức http hoặc https.",
+    });
+  }
+}
+
+function hasOtherActiveAdmin(users, excludeUserId) {
+  return users.some(
+    (candidate) =>
+      candidate.id !== excludeUserId &&
+      normalizeRole(candidate.role) === "admin" &&
+      String(candidate.status ?? "active").toLowerCase() === "active",
+  );
+}
+
+function getMockPasswordForEmail(email) {
+  const normalized = normalizeEmail(email);
+  if (mockPasswordOverrides.has(normalized)) {
+    return mockPasswordOverrides.get(normalized);
+  }
+  const demo = DEMO_ACCOUNTS.find(
+    (account) => normalizeEmail(account.email) === normalized,
+  );
+  if (demo) return demo.password;
+  return registeredCredentials.get(normalized)?.password ?? null;
+}
+
 export function createMockApi() {
   return {
     identity: {
       async login(credentials = {}) {
         const email = normalizeEmail(credentials.email);
         const password = String(credentials.password ?? "");
-        const demoAccount = DEMO_ACCOUNTS.find(
-          (account) =>
-            normalizeEmail(account.email) === email &&
-            account.password === password,
-        );
-        const registeredUserId =
-          registeredCredentials.get(email)?.password === password
-            ? registeredCredentials.get(email).userId
-            : null;
         const state = readMockState();
-        const userId = demoAccount?.user.id ?? registeredUserId;
-        const user = state.users.find(({ id }) => id === userId);
+        const user = state.users.find(
+          (candidate) => normalizeEmail(candidate.email) === email,
+        );
+        const expectedPassword = getMockPasswordForEmail(email);
 
-        if (!user) {
+        if (!user || expectedPassword === null || expectedPassword !== password) {
           throw apiError(
             "Email hoặc mật khẩu không đúng.",
             401,
@@ -591,13 +757,14 @@ export function createMockApi() {
           );
         }
 
-        if (user.status === "locked") {
+        if (String(user.status ?? "active").toLowerCase() === "locked") {
           throw apiError("Tài khoản đã bị khóa.", 403, "ACCOUNT_LOCKED");
         }
 
+        const sanitized = sanitizeUser(user);
         const session = {
-          accessToken: `mock-token-${user.id}-${Date.now()}`,
-          user: clone(user),
+          accessToken: `mock-token-${sanitized.id}-${Date.now()}`,
+          user: sanitized,
         };
         setApiSession(session);
         return clone(session);
@@ -614,8 +781,8 @@ export function createMockApi() {
           errors.fullName = "Họ tên phải có ít nhất 2 ký tự.";
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
           errors.email = "Email không hợp lệ.";
-        if (password.length < 8)
-          errors.password = "Mật khẩu phải có ít nhất 8 ký tự.";
+        if (password.length < 8 || password.length > 72)
+          errors.password = "Mật khẩu phải từ 8 đến 72 ký tự.";
         if (Object.keys(errors).length) {
           throw apiError(
             "Thông tin đăng ký chưa hợp lệ.",
@@ -634,13 +801,18 @@ export function createMockApi() {
           );
         }
 
+        const now = new Date().toISOString();
         const user = {
           id: createId("user"),
           fullName,
           email,
-          phone,
+          phone: phone || null,
+          avatarUrl: null,
+          preferredLanguage: "vi",
           role: "customer",
           status: "active",
+          createdAt: now,
+          updatedAt: now,
         };
         updateMockState((draft) => {
           draft.users.push(user);
@@ -651,25 +823,300 @@ export function createMockApi() {
 
         return {
           accessToken: null,
-          user: clone(user),
+          user: sanitizeUser(user),
           registrationSucceeded: true,
           requiresLogin: true,
         };
       },
 
       async me() {
-        return clone(requireUser());
+        const current = requireUser();
+        const fresh = readMockState().users.find(({ id }) => id === current.id);
+        return sanitizeUser(fresh ?? current);
       },
 
-      async adminListUsers() {
-        requireAdmin();
-        return collection(
-          readMockState().users.map((user) => ({ status: "active", ...user })),
+      async updateMe(patch = {}) {
+        const current = requireUser();
+        const updates = {};
+        if (patch.fullName !== undefined) {
+          const name = normalizeText(patch.fullName);
+          if (name.length < 2 || name.length > 100) {
+            throw apiError("Họ tên phải từ 2 đến 100 ký tự.", 400, "VALIDATION_ERROR", {
+              fullName: "Họ tên phải từ 2 đến 100 ký tự.",
+            });
+          }
+          updates.fullName = name;
+        }
+        if (patch.phone !== undefined) {
+          updates.phone = validatePhoneValue(patch.phone);
+        }
+        if (patch.avatarUrl !== undefined) {
+          updates.avatarUrl = validateAvatarUrlValue(patch.avatarUrl);
+        }
+        if (patch.preferredLanguage !== undefined) {
+          if (!["vi", "en"].includes(patch.preferredLanguage)) {
+            throw apiError("Ngôn ngữ không hợp lệ.", 400, "VALIDATION_ERROR");
+          }
+          updates.preferredLanguage = patch.preferredLanguage;
+        }
+        if (Object.keys(updates).length === 0) {
+          throw apiError("Cần cung cấp ít nhất một trường để cập nhật.", 400, "VALIDATION_ERROR");
+        }
+
+        let updated;
+        updateMockState((state) => {
+          const target = state.users.find(({ id }) => id === current.id);
+          if (!target) {
+            throw apiError("Không tìm thấy người dùng.", 404, "USER_NOT_FOUND");
+          }
+          Object.assign(target, updates, { updatedAt: new Date().toISOString() });
+          updated = sanitizeUser(target);
+          return state;
+        });
+        setApiSession({ accessToken: getApiSession().accessToken, user: updated });
+        return clone(updated);
+      },
+
+      async changePassword(payload = {}) {
+        const current = requireUser();
+        const currentPassword = String(payload.currentPassword ?? "");
+        const newPassword = String(payload.newPassword ?? "");
+        const expected = getMockPasswordForEmail(current.email);
+
+        if (!currentPassword || expected !== currentPassword) {
+          throw apiError("Mật khẩu hiện tại không đúng", 401, "INVALID_CURRENT_PASSWORD");
+        }
+        if (newPassword.length < 8 || newPassword.length > 72) {
+          throw apiError("Mật khẩu mới phải từ 8 đến 72 ký tự.", 400, "VALIDATION_ERROR", {
+            newPassword: "Mật khẩu mới phải từ 8 đến 72 ký tự.",
+          });
+        }
+        if (newPassword === currentPassword) {
+          throw apiError("Mật khẩu mới phải khác mật khẩu hiện tại", 400, "VALIDATION_ERROR", {
+            newPassword: "Mật khẩu mới phải khác mật khẩu hiện tại",
+          });
+        }
+
+        mockPasswordOverrides.set(normalizeEmail(current.email), newPassword);
+        updateMockState((state) => {
+          const target = state.users.find(({ id }) => id === current.id);
+          if (target) target.updatedAt = new Date().toISOString();
+          appendMockAudit(state, {
+            actor: current,
+            action: "USER_PASSWORD_CHANGED",
+            targetType: "user",
+            targetId: current.id,
+            metadata: { sessionVersion: 2 },
+          });
+          return state;
+        });
+
+        return {
+          updated: true,
+          reauthenticationRequired: true,
+        };
+      },
+
+      async forgotPassword(payload = {}) {
+        const email = normalizeEmail(typeof payload === "string" ? payload : payload.email);
+        if (!/^\S+@\S+\.\S+$/.test(email)) {
+          throw apiError("Vui lòng nhập email hợp lệ.", 400, "VALIDATION_ERROR", {
+            email: "Vui lòng nhập email hợp lệ.",
+          });
+        }
+        const state = readMockState();
+        const user = state.users.find((u) => normalizeEmail(u.email) === email);
+        if (user && String(user.status ?? "active").toLowerCase() !== "locked") {
+          for (const [key, entry] of mockResetTokens.entries()) {
+            if (entry.userId === user.id) mockResetTokens.delete(key);
+          }
+          mockResetTokens.set(createId("mock-reset"), {
+            userId: user.id,
+            email,
+            expiresAt: Date.now() + 15 * 60 * 1000,
+          });
+        }
+        return {
+          accepted: true,
+          message:
+            "Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi.",
+        };
+      },
+
+      async resetPassword(payload = {}) {
+        const token = normalizeText(payload.token);
+        const newPassword = String(payload.newPassword ?? payload.new_password ?? "");
+        if (token.length < 20) {
+          throw apiError(
+            "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
+            400,
+            "INVALID_RESET_TOKEN",
+          );
+        }
+        if (newPassword.length < 8 || newPassword.length > 72) {
+          throw apiError("Mật khẩu mới phải từ 8 đến 72 ký tự.", 400, "VALIDATION_ERROR", {
+            newPassword: "Mật khẩu mới phải từ 8 đến 72 ký tự.",
+          });
+        }
+
+        const record = mockResetTokens.get(token);
+        if (!record || record.expiresAt <= Date.now()) {
+          throw apiError(
+            "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
+            400,
+            "INVALID_RESET_TOKEN",
+          );
+        }
+
+        mockResetTokens.delete(token);
+        mockPasswordOverrides.set(record.email, newPassword);
+        updateMockState((state) => {
+          const target = state.users.find((u) => u.id === record.userId);
+          if (target) target.updatedAt = new Date().toISOString();
+          return state;
+        });
+
+        return {
+          reset: true,
+          reauthenticationRequired: true,
+        };
+      },
+
+      async getGoogleStatus() {
+        return {
+          enabled: false,
+          mode: null,
+          clientId: null,
+        };
+      },
+
+      async getGoogleAuthUrl() {
+        throw apiError(
+          "Đăng nhập Google chưa được cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.",
+          503,
+          "GOOGLE_OAUTH_NOT_CONFIGURED",
         );
       },
 
-      async updateUserStatus(userId, requestedStatus) {
+      async completeGoogleCallback() {
+        throw apiError(
+          "Đăng nhập Google chưa được cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.",
+          503,
+          "GOOGLE_OAUTH_NOT_CONFIGURED",
+        );
+      },
+
+      async loginWithGoogleCredential() {
+        throw apiError(
+          "Đăng nhập Google chưa được cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.",
+          503,
+          "GOOGLE_OAUTH_NOT_CONFIGURED",
+        );
+      },
+
+      async uploadAvatar(file) {
+        const current = requireUser();
+        const validationMessage = await validateAvatarFile(file);
+        if (validationMessage) {
+          throw apiError(validationMessage, 415, "UNSUPPORTED_MEDIA_TYPE");
+        }
+        const avatarUrl =
+          typeof URL?.createObjectURL === "function"
+            ? URL.createObjectURL(file)
+            : `https://example.com/mock-avatars/${current.id}.png`;
+
+        let updated;
+        updateMockState((state) => {
+          const target = state.users.find(({ id }) => id === current.id);
+          if (!target) {
+            throw apiError("Không tìm thấy người dùng.", 404, "USER_NOT_FOUND");
+          }
+          target.avatarUrl = avatarUrl;
+          target.updatedAt = new Date().toISOString();
+          appendMockAudit(state, {
+            actor: current,
+            action: "USER_AVATAR_UPDATED",
+            targetType: "user",
+            targetId: current.id,
+            metadata: { hasAvatar: true },
+          });
+          updated = sanitizeUser(target);
+          return state;
+        });
+        setApiSession({ accessToken: getApiSession().accessToken, user: updated });
+        return clone(updated);
+      },
+
+      async removeAvatar() {
+        const current = requireUser();
+        let updated;
+        updateMockState((state) => {
+          const target = state.users.find(({ id }) => id === current.id);
+          if (!target) {
+            throw apiError("Không tìm thấy người dùng.", 404, "USER_NOT_FOUND");
+          }
+          target.avatarUrl = null;
+          target.updatedAt = new Date().toISOString();
+          appendMockAudit(state, {
+            actor: current,
+            action: "USER_AVATAR_REMOVED",
+            targetType: "user",
+            targetId: current.id,
+            metadata: { hasAvatar: false },
+          });
+          updated = sanitizeUser(target);
+          return state;
+        });
+        setApiSession({ accessToken: getApiSession().accessToken, user: updated });
+        return clone(updated);
+      },
+
+      async adminListUsers(filters = {}) {
         requireAdmin();
+        const state = readMockState();
+        const q = normalizeText(filters.q ?? filters.search ?? filters.query).toLowerCase();
+        const roleFilter = filters.role && filters.role !== "all" ? normalizeRole(filters.role) : null;
+        const statusFilter =
+          filters.status && filters.status !== "all"
+            ? normalizeText(filters.status).toLowerCase()
+            : null;
+        const sort = filters.sort || "created_at_desc";
+
+        const filtered = state.users
+          .map(sanitizeUser)
+          .filter((user) => {
+            if (q && !`${user.fullName} ${user.email}`.toLowerCase().includes(q)) {
+              return false;
+            }
+            if (roleFilter && user.role !== roleFilter) return false;
+            if (statusFilter && user.status !== statusFilter) return false;
+            return true;
+          })
+          .sort((a, b) => {
+            if (sort === "created_at_asc") {
+              return String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? ""));
+            }
+            if (sort === "full_name_asc") {
+              return String(a.fullName ?? "").localeCompare(String(b.fullName ?? ""), "vi");
+            }
+            if (sort === "email_asc") {
+              return String(a.email ?? "").localeCompare(String(b.email ?? ""));
+            }
+            return String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""));
+          });
+
+        return paginated(filtered, filters, 20);
+      },
+
+      async adminGetUser(userId) {
+        requireAdmin();
+        const user = readMockState().users.find(({ id }) => id === userId);
+        if (!user) throw apiError("Không tìm thấy người dùng.", 404, "USER_NOT_FOUND");
+        return sanitizeUser(user);
+      },
+
+      async updateUserStatus(userId, requestedStatus) {
+        const actor = requireAdmin();
         const normalized = normalizeText(
           typeof requestedStatus === "object"
             ? requestedStatus.status
@@ -687,11 +1134,391 @@ export function createMockApi() {
           const user = state.users.find(({ id }) => id === userId);
           if (!user)
             throw apiError("Không tìm thấy người dùng.", 404, "USER_NOT_FOUND");
+          if (actor.id === userId && normalized === "locked") {
+            throw apiError(
+              "Không thể tự khóa tài khoản đang sử dụng",
+              409,
+              "SELF_LOCK_FORBIDDEN",
+            );
+          }
+          if (
+            normalizeRole(user.role) === "admin" &&
+            String(user.status ?? "active").toLowerCase() === "active" &&
+            normalized === "locked" &&
+            !hasOtherActiveAdmin(state.users, userId)
+          ) {
+            throw apiError(
+              "Không thể khóa hoặc hạ quyền quản trị viên hoạt động cuối cùng",
+              409,
+              "LAST_ADMIN_PROTECTED",
+            );
+          }
+          const prevStatus = String(user.status ?? "active").toUpperCase();
           user.status = normalized;
-          updated = user;
+          user.updatedAt = new Date().toISOString();
+          if (prevStatus !== normalized.toUpperCase()) {
+            appendMockAudit(state, {
+              actor,
+              action: normalized === "locked" ? "USER_LOCKED" : "USER_UNLOCKED",
+              targetType: "user",
+              targetId: userId,
+              metadata: {
+                previousStatus: prevStatus,
+                newStatus: normalized.toUpperCase(),
+              },
+            });
+          }
+          updated = sanitizeUser(user);
           return state;
         });
         return clone(updated);
+      },
+
+      async updateUserRole(userId, requestedRole) {
+        const actor = requireAdmin();
+        const normalized = normalizeRole(
+          typeof requestedRole === "object" ? requestedRole.role : requestedRole,
+        );
+        if (!normalized || !ACCOUNT_ROLES.includes(normalized)) {
+          throw apiError("Vai trò không hợp lệ.", 400, "VALIDATION_ERROR");
+        }
+        let updated;
+        updateMockState((state) => {
+          const user = state.users.find(({ id }) => id === userId);
+          if (!user)
+            throw apiError("Không tìm thấy người dùng.", 404, "USER_NOT_FOUND");
+          const prevRole = normalizeRole(user.role) ?? "customer";
+          if (actor.id === userId && normalized !== "admin") {
+            throw apiError(
+              "Không thể tự thay đổi vai trò quản trị của chính mình",
+              409,
+              "SELF_ROLE_CHANGE_FORBIDDEN",
+            );
+          }
+          if (
+            prevRole === "admin" &&
+            String(user.status ?? "active").toLowerCase() === "active" &&
+            normalized !== "admin" &&
+            !hasOtherActiveAdmin(state.users, userId)
+          ) {
+            throw apiError(
+              "Không thể khóa hoặc hạ quyền quản trị viên hoạt động cuối cùng",
+              409,
+              "LAST_ADMIN_PROTECTED",
+            );
+          }
+          user.role = normalized;
+          user.updatedAt = new Date().toISOString();
+          if (prevRole !== normalized) {
+            appendMockAudit(state, {
+              actor,
+              action: "USER_ROLE_CHANGED",
+              targetType: "user",
+              targetId: userId,
+              metadata: {
+                previousRole: prevRole.toUpperCase(),
+                newRole: normalized.toUpperCase(),
+              },
+            });
+          }
+          updated = sanitizeUser(user);
+          return state;
+        });
+        return clone(updated);
+      },
+
+      async createStaff(payload = {}) {
+        const actor = requireAdmin();
+        const email = normalizeEmail(payload.email);
+        const password = String(payload.password ?? "");
+        const fullName = normalizeText(payload.fullName ?? payload.full_name);
+        const role = normalizeRole(payload.role);
+        const preferredLanguage = payload.preferredLanguage ?? "vi";
+        const errors = {};
+
+        if (fullName.length < 2 || fullName.length > 100) {
+          errors.fullName = "Họ tên phải từ 2 đến 100 ký tự.";
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          errors.email = "Email không hợp lệ.";
+        }
+        if (password.length < 8 || password.length > 72) {
+          errors.password = "Mật khẩu ban đầu phải từ 8 đến 72 ký tự.";
+        }
+        if (!role || !STAFF_ROLES.includes(role)) {
+          errors.role = "Vai trò nhân viên không hợp lệ.";
+        }
+        if (Object.keys(errors).length) {
+          throw apiError("Thông tin nhân viên chưa hợp lệ.", 400, "VALIDATION_ERROR", errors);
+        }
+        const phone = validatePhoneValue(payload.phone);
+
+        let created;
+        updateMockState((state) => {
+          if (state.users.some((u) => normalizeEmail(u.email) === email)) {
+            throw apiError("Email đã được sử dụng", 409, "EMAIL_ALREADY_EXISTS");
+          }
+          const now = new Date().toISOString();
+          const newStaff = {
+            id: createId("staff"),
+            fullName,
+            email,
+            phone,
+            avatarUrl: null,
+            preferredLanguage,
+            role,
+            status: "active",
+            createdAt: now,
+            updatedAt: now,
+          };
+          state.users.push(newStaff);
+          appendMockAudit(state, {
+            actor,
+            action: "STAFF_CREATED",
+            targetType: "user",
+            targetId: newStaff.id,
+            metadata: { role: role.toUpperCase() },
+          });
+          created = sanitizeUser(newStaff);
+          return state;
+        });
+        registeredCredentials.set(email, { password, userId: created.id });
+        return clone(created);
+      },
+
+      async updateStaff(userId, patch = {}) {
+        const actor = requireAdmin();
+        const nextRole =
+          patch.role !== undefined ? normalizeRole(patch.role) : undefined;
+        if (patch.role !== undefined && (!nextRole || !STAFF_ROLES.includes(nextRole))) {
+          throw apiError("Vai trò nhân viên không hợp lệ.", 400, "VALIDATION_ERROR");
+        }
+        const nextStatus =
+          patch.status !== undefined
+            ? normalizeText(patch.status).toLowerCase()
+            : undefined;
+        if (nextStatus !== undefined && !["active", "locked"].includes(nextStatus)) {
+          throw apiError("Trạng thái không hợp lệ.", 400, "VALIDATION_ERROR");
+        }
+
+        let updated;
+        updateMockState((state) => {
+          const target = state.users.find(({ id }) => id === userId);
+          if (!target) {
+            throw apiError("Không tìm thấy người dùng.", 404, "USER_NOT_FOUND");
+          }
+          const currentRole = normalizeRole(target.role) ?? "customer";
+          if (currentRole === "admin") {
+            throw apiError(
+              "Không thể chỉnh sửa tài khoản quản trị hệ thống qua API nhân viên",
+              409,
+              "ADMIN_PROTECTED",
+            );
+          }
+          if (!STAFF_ROLES.includes(currentRole) && !nextRole) {
+            throw apiError(
+              "Tài khoản này không thuộc nhóm nhân viên",
+              409,
+              "NOT_STAFF_ACCOUNT",
+            );
+          }
+          if (actor.id === userId && nextStatus === "locked") {
+            throw apiError(
+              "Không thể tự khóa tài khoản đang sử dụng",
+              409,
+              "SELF_LOCK_FORBIDDEN",
+            );
+          }
+          if (patch.fullName !== undefined) {
+            const name = normalizeText(patch.fullName);
+            if (name.length < 2 || name.length > 100) {
+              throw apiError("Họ tên phải từ 2 đến 100 ký tự.", 400, "VALIDATION_ERROR");
+            }
+            target.fullName = name;
+          }
+          if (patch.phone !== undefined) {
+            target.phone = validatePhoneValue(patch.phone);
+          }
+          if (patch.preferredLanguage !== undefined) {
+            target.preferredLanguage = patch.preferredLanguage;
+          }
+          if (nextRole !== undefined) target.role = nextRole;
+          if (nextStatus !== undefined) target.status = nextStatus;
+          target.updatedAt = new Date().toISOString();
+
+          appendMockAudit(state, {
+            actor,
+            action: "STAFF_UPDATED",
+            targetType: "user",
+            targetId: userId,
+            metadata: { changedFields: Object.keys(patch) },
+          });
+          updated = sanitizeUser(target);
+          return state;
+        });
+        return clone(updated);
+      },
+
+      async getDashboard({ days = 30 } = {}) {
+        const actor = requireAdmin();
+        const state = readMockState();
+        const users = state.users.map(sanitizeUser);
+        const roleBreakdown = Object.fromEntries(
+          ACCOUNT_ROLES.map((role) => [role, 0]),
+        );
+        users.forEach((user) => {
+          if (roleBreakdown[user.role] !== undefined) {
+            roleBreakdown[user.role] += 1;
+          }
+        });
+
+        const cutoffMs = Date.now() - Number(days || 30) * 86_400_000;
+        const byDay = new Map();
+        users.forEach((user) => {
+          if (!user.createdAt) return;
+          const time = new Date(user.createdAt).getTime();
+          if (Number.isNaN(time) || time < cutoffMs) return;
+          const day = user.createdAt.slice(0, 10);
+          byDay.set(day, (byDay.get(day) ?? 0) + 1);
+        });
+        const registrationsByDay = [...byDay.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, count]) => ({ date, count }));
+
+        const unreadCount = (state.notifications ?? []).filter(
+          (n) => (n.adminVisible || n.userId === actor.id) && !n.read,
+        ).length;
+
+        return clone({
+          summary: {
+            totalUsers: users.length,
+            totalCustomers: roleBreakdown.customer,
+            totalStaff:
+              roleBreakdown.receptionist +
+              roleBreakdown.housekeeping +
+              roleBreakdown.support +
+              roleBreakdown.manager,
+            totalAdmins: roleBreakdown.admin,
+            activeUsers: users.filter((u) => u.status === "active").length,
+            lockedUsers: users.filter((u) => u.status === "locked").length,
+          },
+          roleBreakdown,
+          registrationsByDay,
+          recentUsers: [...users]
+            .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")))
+            .slice(0, 5),
+          recentAuditLogs: [...(state.auditLogs ?? [])]
+            .sort(compareNewest)
+            .slice(0, 10),
+          notifications: {
+            unreadCount,
+            available: true,
+          },
+        });
+      },
+
+      async listAuditLogs(filters = {}) {
+        requireAdmin();
+        const state = readMockState();
+        const action = filters.action && filters.action !== "all"
+          ? String(filters.action).trim().toUpperCase()
+          : null;
+        const actorId = normalizeText(filters.actorId);
+        const targetType = filters.targetType && filters.targetType !== "all"
+          ? normalizeText(filters.targetType)
+          : null;
+        const targetId = normalizeText(filters.targetId);
+        const fromMs = filters.from ? new Date(filters.from).getTime() : null;
+        const toMs = filters.to ? new Date(filters.to).getTime() : null;
+
+        const filtered = (state.auditLogs ?? [])
+          .filter((log) => {
+            if (action && log.action !== action) return false;
+            if (actorId && log.actorId !== actorId) return false;
+            if (targetType && log.targetType !== targetType) return false;
+            if (targetId && log.targetId !== targetId) return false;
+            const time = new Date(log.createdAt).getTime();
+            if (fromMs && Number.isFinite(fromMs) && time < fromMs) return false;
+            if (toMs && Number.isFinite(toMs) && time > toMs) return false;
+            return true;
+          })
+          .sort(compareNewest);
+
+        return paginated(filtered, filters, 20);
+      },
+
+      async getPublicSettings() {
+        const settings = readMockState().settings ?? [];
+        const map = {};
+        settings
+          .filter((item) => item.isPublic)
+          .forEach((item) => {
+            const camelKey = item.key.replace(/_([a-z])/g, (_, ch) => ch.toUpperCase());
+            map[camelKey] = clone(item.value);
+          });
+        return map;
+      },
+
+      async listAdminSettings() {
+        requireAdmin();
+        return collection(readMockState().settings ?? []);
+      },
+
+      async updateAdminSettings(updates = {}) {
+        const actor = requireAdmin();
+        const keys = Object.keys(updates).filter((k) => updates[k] !== undefined);
+        if (keys.length === 0) {
+          throw apiError("Cần cung cấp ít nhất một cấu hình để cập nhật.", 400, "VALIDATION_ERROR");
+        }
+        let updatedRows;
+        updateMockState((state) => {
+          state.settings ??= [];
+          const now = new Date().toISOString();
+          const snakeMap = {
+            systemName: "system_name",
+            hotelName: "hotel_name",
+            contactHotline: "contact_hotline",
+            contactEmail: "contact_email",
+            hotelAddress: "hotel_address",
+            defaultLanguage: "default_language",
+            timezone: "timezone",
+            defaultCheckInTime: "default_check_in_time",
+            defaultCheckOutTime: "default_check_out_time",
+            supportHours: "support_hours",
+            publicPolicies: "public_policies",
+          };
+          const updatedKeys = [];
+          for (const [key, value] of Object.entries(updates)) {
+            if (value === undefined) continue;
+            const dbKey = snakeMap[key] ?? key;
+            updatedKeys.push(dbKey);
+            const existing = state.settings.find((item) => item.key === dbKey);
+            if (existing) {
+              existing.value = clone(value);
+              existing.updatedBy = actor.id;
+              existing.updatedAt = now;
+            } else {
+              state.settings.push({
+                key: dbKey,
+                value: clone(value),
+                isPublic: true,
+                description: "",
+                updatedBy: actor.id,
+                updatedAt: now,
+              });
+            }
+          }
+          appendMockAudit(state, {
+            actor,
+            action: "SETTING_UPDATED",
+            targetType: "system_settings",
+            targetId: "global",
+            metadata: { updatedKeys },
+          });
+          updatedRows = state.settings;
+          return state;
+        });
+        return collection(updatedRows);
       },
     },
 
@@ -1530,19 +2357,65 @@ export function createMockApi() {
     },
 
     notifications: {
-      async mine() {
+      async mine(filters = {}) {
         const user = requireUser();
-        return collection(
-          readMockState()
-            .notifications.filter(
-              (notification) => notification.userId === user.id,
-            )
-            .sort(compareNewest),
-        );
+        const isAdmin = normalizeRole(user.role) === "admin";
+        const scoped = readMockState()
+          .notifications.filter((notification) =>
+            isAdmin
+              ? notification.adminVisible || notification.userId === user.id
+              : notification.userId === user.id,
+          )
+          .map((notification) => {
+            if (isAdmin && notification.adminVisible) {
+              const adminReadAt = notification.adminReadBy?.[user.id] ?? null;
+              return {
+                ...notification,
+                read: Boolean(adminReadAt),
+                readAt: adminReadAt,
+              };
+            }
+            return notification;
+          })
+          .sort(compareNewest);
+
+        const unreadCount = scoped.filter((item) => !item.read).length;
+        const statusFilter = String(filters.status ?? "all").toLowerCase();
+        const typeFilter = filters.type && filters.type !== "all"
+          ? String(filters.type).trim().toLowerCase()
+          : null;
+
+        const filtered = scoped.filter((item) => {
+          if (typeFilter && String(item.type ?? "").toLowerCase() !== typeFilter) {
+            return false;
+          }
+          if (statusFilter === "unread") return !item.read;
+          if (statusFilter === "read") return Boolean(item.read);
+          return true;
+        });
+
+        const paged = paginated(filtered, filters, 50);
+        paged.meta.unreadCount = unreadCount;
+        return paged;
+      },
+
+      async unreadCount() {
+        const user = requireUser();
+        const isAdmin = normalizeRole(user.role) === "admin";
+        return readMockState().notifications.filter((notification) => {
+          if (isAdmin && notification.adminVisible) {
+            return !notification.adminReadBy?.[user.id];
+          }
+          if (isAdmin && notification.userId === user.id) {
+            return !notification.read;
+          }
+          return notification.userId === user.id && !notification.read;
+        }).length;
       },
 
       async markRead(notificationId) {
         const user = requireUser();
+        const isAdmin = normalizeRole(user.role) === "admin";
         let updatedNotification;
         updateMockState((state) => {
           const notification = state.notifications.find(
@@ -1555,16 +2428,29 @@ export function createMockApi() {
               "NOTIFICATION_NOT_FOUND",
             );
           }
-          if (notification.userId !== user.id) {
+          const canAccess =
+            notification.userId === user.id || (isAdmin && notification.adminVisible);
+          if (!canAccess) {
             throw apiError(
               "Bạn không có quyền cập nhật thông báo này.",
               403,
               "NOTIFICATION_FORBIDDEN",
             );
           }
-          notification.read = true;
-          notification.readAt ??= new Date().toISOString();
-          updatedNotification = notification;
+          const now = new Date().toISOString();
+          if (isAdmin && notification.adminVisible) {
+            notification.adminReadBy ??= {};
+            notification.adminReadBy[user.id] ??= now;
+            updatedNotification = {
+              ...notification,
+              read: true,
+              readAt: notification.adminReadBy[user.id],
+            };
+          } else {
+            notification.read = true;
+            notification.readAt ??= now;
+            updatedNotification = notification;
+          }
           return state;
         });
         return clone(updatedNotification);
@@ -1572,29 +2458,641 @@ export function createMockApi() {
 
       async markAllRead() {
         const user = requireUser();
+        const isAdmin = normalizeRole(user.role) === "admin";
         const readAt = new Date().toISOString();
         let notifications;
         let updatedCount = 0;
         updateMockState((state) => {
           state.notifications.forEach((notification) => {
-            if (notification.userId === user.id && !notification.read) {
+            if (isAdmin && notification.adminVisible) {
+              notification.adminReadBy ??= {};
+              if (!notification.adminReadBy[user.id]) {
+                notification.adminReadBy[user.id] = readAt;
+                updatedCount += 1;
+              }
+            } else if (notification.userId === user.id && !notification.read) {
               notification.read = true;
               notification.readAt = readAt;
               updatedCount += 1;
             }
           });
           notifications = state.notifications
-            .filter((notification) => notification.userId === user.id)
+            .filter((notification) =>
+              isAdmin
+                ? notification.adminVisible || notification.userId === user.id
+                : notification.userId === user.id,
+            )
+            .map((notification) =>
+              isAdmin && notification.adminVisible
+                ? {
+                    ...notification,
+                    read: true,
+                    readAt: notification.adminReadBy?.[user.id] ?? readAt,
+                  }
+                : notification,
+            )
             .sort(compareNewest);
           return state;
         });
-        return {
+          return {
           ...collection(notifications),
           attemptedCount: updatedCount,
           updatedCount,
+          unreadCount: 0,
           failedCount: 0,
           failures: [],
         };
+      },
+    },
+
+    support: {
+      async createTicket(payload = {}) {
+        const user = requireUser();
+        if (normalizeRole(user.role) !== "customer") {
+          throw apiError("Chỉ tài khoản khách hàng mới có thể tạo yêu cầu hỗ trợ.", 403, "FORBIDDEN");
+        }
+        const channel = normalizeText(payload.channel || "TICKET").toUpperCase();
+        const category = normalizeText(payload.category || "OTHER").toUpperCase();
+        const validCategories = new Set(["BOOKING", "PAYMENT", "ACCOUNT", "SERVICE", "COMPLAINT", "OTHER"]);
+        if (!validCategories.has(category)) {
+          throw apiError("Phân loại yêu cầu không hợp lệ.", 400, "VALIDATION_ERROR");
+        }
+        const priority = normalizeText(
+          payload.priority || (category === "COMPLAINT" ? "HIGH" : "NORMAL"),
+        ).toUpperCase();
+        const initialMessage = normalizeText(payload.initialMessage);
+        const subject =
+          normalizeText(payload.subject) ||
+          (channel === "LIVE_CHAT" && initialMessage
+            ? `Hỗ trợ trực tuyến: ${initialMessage.slice(0, 60)}`
+            : "");
+        const description =
+          normalizeText(payload.description) ||
+          (channel === "LIVE_CHAT" ? initialMessage : "");
+        if (
+          channel === "LIVE_CHAT"
+            ? (!initialMessage && description.length < 1)
+            : (subject.length < 5 || description.length < 10)
+        ) {
+          throw apiError(
+            "Vui lòng nhập tiêu đề (từ 5 ký tự) và mô tả chi tiết (từ 10 ký tự).",
+            400,
+            "VALIDATION_ERROR",
+          );
+        }
+        const now = new Date().toISOString();
+        let created;
+        updateMockState((state) => {
+          state.supportTickets ??= [];
+          const firstMessages =
+            channel === "LIVE_CHAT" && initialMessage
+              ? [
+                  {
+                    id: createId("tmsg"),
+                    senderId: user.id,
+                    senderRole: "customer",
+                    senderName: user.fullName,
+                    senderEmail: user.email,
+                    body: initialMessage,
+                    clientMessageId: payload.clientMessageId || null,
+                    createdAt: now,
+                  },
+                ]
+              : [];
+          const ticket = {
+            id: createId("ticket"),
+            ticketCode: `SUP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+            channel,
+            customerId: user.id,
+            assignedTo: null,
+            category,
+            priority,
+            bookingCode: normalizeText(payload.bookingCode) || null,
+            subject,
+            description,
+            status: "OPEN",
+            resolutionNote: null,
+            resolvedAt: null,
+            closedAt: null,
+            lastMessageAt: now,
+            createdAt: now,
+            updatedAt: now,
+            reads: { [user.id]: now },
+            messages: firstMessages,
+            history: [
+              {
+                id: createId("thist"),
+                actorId: user.id,
+                actorName: user.fullName,
+                actorRole: "customer",
+                action: "TICKET_CREATED",
+                fromStatus: null,
+                toStatus: "OPEN",
+                note: `Phân loại: ${category}`,
+                createdAt: now,
+              },
+            ],
+          };
+          state.supportTickets.unshift(ticket);
+          created = ticket;
+          return state;
+        });
+        return presentMockTicket(readMockState(), created, { includeDetails: channel === "LIVE_CHAT", actorId: user.id });
+      },
+
+      async unreadSummary() {
+        const user = requireUser();
+        const role = normalizeRole(user.role);
+        const state = readMockState();
+        const isStaff = ["support", "manager", "admin"].includes(role);
+        const list = (state.supportTickets ?? []).filter((t) =>
+          isStaff ? true : t.customerId === user.id,
+        );
+        let unreadMessages = 0;
+        let unreadTickets = 0;
+        for (const ticket of list) {
+          const presented = presentMockTicket(state, ticket, { actorId: user.id });
+          if (presented.unreadCount > 0) {
+            unreadMessages += presented.unreadCount;
+            unreadTickets += 1;
+          }
+        }
+        return { unreadMessages, unreadTickets };
+      },
+
+      async markRead(ticketId) {
+        const user = requireUser();
+        const role = normalizeRole(user.role);
+        const now = new Date().toISOString();
+        updateMockState((state) => {
+          const ticket = (state.supportTickets ?? []).find((t) => t.id === ticketId);
+          if (!ticket) throw apiError("Không tìm thấy yêu cầu hỗ trợ.", 404, "TICKET_NOT_FOUND");
+          const canManage = ["support", "manager", "admin"].includes(role);
+          if (!canManage && ticket.customerId !== user.id) {
+            throw apiError("Bạn không có quyền truy cập yêu cầu hỗ trợ này.", 403, "FORBIDDEN");
+          }
+          ticket.reads ??= {};
+          ticket.reads[user.id] = now;
+          return state;
+        });
+        return { ticketId, unreadCount: 0, lastReadAt: now };
+      },
+
+      async listMessagesAfter(ticketId, { after, limit = 100 } = {}) {
+        const user = requireUser();
+        const role = normalizeRole(user.role);
+        const state = readMockState();
+        const ticket = (state.supportTickets ?? []).find((t) => t.id === ticketId);
+        if (!ticket) throw apiError("Không tìm thấy yêu cầu hỗ trợ.", 404, "TICKET_NOT_FOUND");
+        const canManage = ["support", "manager", "admin"].includes(role);
+        if (!canManage && ticket.customerId !== user.id) {
+          throw apiError("Bạn không có quyền truy cập yêu cầu hỗ trợ này.", 403, "FORBIDDEN");
+        }
+        const messages = (ticket.messages ?? []).filter(
+          (m) => !after || String(m.createdAt) > String(after),
+        );
+        return clone(messages.slice(0, limit));
+      },
+
+      async listMine(filters = {}) {
+        const user = requireUser();
+        if (normalizeRole(user.role) !== "customer") {
+          throw apiError("Chỉ tài khoản khách hàng mới có thể xem danh sách cá nhân.", 403, "FORBIDDEN");
+        }
+        const state = readMockState();
+        const list = filterMockTickets(state, { ...filters, customerId: user.id });
+        return paginated(list, filters, 20);
+      },
+
+      async listAll(filters = {}) {
+        const user = requireUser();
+        if (!["support", "manager", "admin"].includes(normalizeRole(user.role))) {
+          throw apiError("Bạn không có quyền truy cập hàng đợi hỗ trợ.", 403, "FORBIDDEN");
+        }
+        const state = readMockState();
+        const list = filterMockTickets(state, { ...filters, actorId: user.id });
+        return paginated(list, filters, 20);
+      },
+
+      async getById(ticketId) {
+        const user = requireUser();
+        const state = readMockState();
+        const ticket = (state.supportTickets ?? []).find((t) => t.id === ticketId);
+        if (!ticket) {
+          throw apiError("Không tìm thấy yêu cầu hỗ trợ.", 404, "TICKET_NOT_FOUND");
+        }
+        const role = normalizeRole(user.role);
+        const canManage = ["support", "manager", "admin"].includes(role);
+        if (!canManage && ticket.customerId !== user.id) {
+          throw apiError("Bạn không có quyền truy cập yêu cầu hỗ trợ này.", 403, "FORBIDDEN");
+        }
+        return presentMockTicket(state, ticket, { includeDetails: true });
+      },
+
+      async claim(ticketId, payload = {}) {
+        const user = requireUser();
+        const role = normalizeRole(user.role);
+        if (!["support", "manager", "admin"].includes(role)) {
+          throw apiError("Bạn không có quyền tiếp nhận yêu cầu hỗ trợ.", 403, "FORBIDDEN");
+        }
+        let updated;
+        updateMockState((state) => {
+          const ticket = (state.supportTickets ?? []).find((t) => t.id === ticketId);
+          if (!ticket) throw apiError("Không tìm thấy yêu cầu hỗ trợ.", 404, "TICKET_NOT_FOUND");
+          if (ticket.status === "CLOSED") throw apiError("Yêu cầu đã đóng, không thể tiếp nhận.", 409, "TICKET_CLOSED");
+          const prevStatus = ticket.status;
+          ticket.assignedTo = payload.assigneeId || user.id;
+          if (ticket.status === "OPEN") ticket.status = "IN_PROGRESS";
+          ticket.updatedAt = new Date().toISOString();
+          ticket.history ??= [];
+          ticket.history.push({
+            id: createId("thist"),
+            ticketId: ticket.id,
+            actorId: user.id,
+            actorName: user.fullName,
+            actorRole: role,
+            action: "TICKET_CLAIMED",
+            fromStatus: prevStatus,
+            toStatus: ticket.status,
+            note: normalizeText(payload.note) || "Nhân viên hỗ trợ đã tiếp nhận yêu cầu",
+            createdAt: ticket.updatedAt,
+          });
+          updated = ticket;
+          return state;
+        });
+        return presentMockTicket(readMockState(), updated, { includeDetails: true });
+      },
+
+      async reply(ticketId, payload = {}) {
+        const user = requireUser();
+        const role = normalizeRole(user.role);
+        const body = normalizeText(payload.body);
+        if (!body) throw apiError("Nội dung phản hồi không được để trống.", 400, "VALIDATION_ERROR");
+
+        let createdMsg;
+        let updatedTicket;
+        let deduplicated = false;
+        updateMockState((state) => {
+          const ticket = (state.supportTickets ?? []).find((t) => t.id === ticketId);
+          if (!ticket) throw apiError("Không tìm thấy yêu cầu hỗ trợ.", 404, "TICKET_NOT_FOUND");
+          const canManage = ["support", "manager", "admin"].includes(role);
+          if (!canManage && ticket.customerId !== user.id) {
+            throw apiError("Bạn không có quyền phản hồi yêu cầu hỗ trợ này.", 403, "FORBIDDEN");
+          }
+          if (ticket.status === "CLOSED") {
+            throw apiError("Yêu cầu đã đóng, không thể gửi thêm phản hồi.", 409, "TICKET_CLOSED");
+          }
+          if (role === "customer" && ticket.status === "RESOLVED") {
+            throw apiError("Yêu cầu đã được giải quyết.", 409, "TICKET_RESOLVED");
+          }
+          const now = new Date().toISOString();
+          const clientMessageId = normalizeText(payload.clientMessageId) || null;
+          ticket.messages ??= [];
+          if (clientMessageId) {
+            const existing = ticket.messages.find(
+              (m) => m.senderId === user.id && m.clientMessageId === clientMessageId,
+            );
+            if (existing) {
+              createdMsg = existing;
+              updatedTicket = ticket;
+              deduplicated = true;
+              return state;
+            }
+          }
+          createdMsg = {
+            id: createId("tmsg"),
+            ticketId: ticket.id,
+            senderId: user.id,
+            senderRole: role,
+            senderName: user.fullName,
+            senderEmail: user.email,
+            body,
+            clientMessageId,
+            createdAt: now,
+          };
+          ticket.messages.push(createdMsg);
+          ticket.reads ??= {};
+          ticket.reads[user.id] = now;
+          ticket.lastMessageAt = now;
+          const prevStatus = ticket.status;
+          if (canManage && ticket.status === "OPEN") {
+            ticket.status = "IN_PROGRESS";
+            ticket.assignedTo ??= user.id;
+          }
+          ticket.updatedAt = now;
+          ticket.history ??= [];
+          ticket.history.push({
+            id: createId("thist"),
+            ticketId: ticket.id,
+            actorId: user.id,
+            actorName: user.fullName,
+            actorRole: role,
+            action: canManage ? "STAFF_REPLIED" : "CUSTOMER_REPLIED",
+            fromStatus: prevStatus,
+            toStatus: ticket.status,
+            note: body.slice(0, 140),
+            createdAt: now,
+          });
+          updatedTicket = ticket;
+          return state;
+        });
+        return {
+          outcome: deduplicated ? "DEDUPLICATED" : "CREATED",
+          deduplicated,
+          message: clone(createdMsg),
+          ticket: presentMockTicket(readMockState(), updatedTicket, {
+            includeDetails: true,
+            actorId: user.id,
+          }),
+        };
+      },
+
+      async updateStatus(ticketId, payload = {}) {
+        const user = requireUser();
+        const role = normalizeRole(user.role);
+        if (!["support", "manager", "admin"].includes(role)) {
+          throw apiError("Bạn không có quyền cập nhật trạng thái yêu cầu.", 403, "FORBIDDEN");
+        }
+        let updated;
+        updateMockState((state) => {
+          const ticket = (state.supportTickets ?? []).find((t) => t.id === ticketId);
+          if (!ticket) throw apiError("Không tìm thấy yêu cầu hỗ trợ.", 404, "TICKET_NOT_FOUND");
+          const prevStatus = ticket.status;
+          const nextStatus = payload.status ? normalizeText(payload.status).toUpperCase() : ticket.status;
+          if (payload.category) ticket.category = normalizeText(payload.category).toUpperCase();
+          if (payload.priority) ticket.priority = normalizeText(payload.priority).toUpperCase();
+          if (payload.resolutionNote !== undefined) ticket.resolutionNote = normalizeText(payload.resolutionNote) || null;
+          ticket.status = nextStatus;
+          const now = new Date().toISOString();
+          if (nextStatus === "RESOLVED" && !ticket.resolvedAt) ticket.resolvedAt = now;
+          if (nextStatus === "CLOSED") ticket.closedAt = now;
+          if (nextStatus !== "CLOSED") ticket.closedAt = null;
+          ticket.updatedAt = now;
+          ticket.history ??= [];
+          ticket.history.push({
+            id: createId("thist"),
+            ticketId: ticket.id,
+            actorId: user.id,
+            actorName: user.fullName,
+            actorRole: role,
+            action: prevStatus !== nextStatus ? "STATUS_CHANGED" : "TICKET_UPDATED",
+            fromStatus: prevStatus,
+            toStatus: nextStatus,
+            note: normalizeText(payload.note) || ticket.resolutionNote || null,
+            createdAt: now,
+          });
+          appendMockAudit(state, {
+            actor: user,
+            action: "SUPPORT_TICKET_STATUS_UPDATED",
+            targetType: "support_ticket",
+            targetId: ticket.id,
+            metadata: { ticketCode: ticket.ticketCode, fromStatus: prevStatus, toStatus: nextStatus },
+          });
+          updated = ticket;
+          return state;
+        });
+        return presentMockTicket(readMockState(), updated, { includeDetails: true });
+      },
+
+      async closeTicket(ticketId, payload = {}) {
+        const user = requireUser();
+        const role = normalizeRole(user.role);
+        let updated;
+        updateMockState((state) => {
+          const ticket = (state.supportTickets ?? []).find((t) => t.id === ticketId);
+          if (!ticket) throw apiError("Không tìm thấy yêu cầu hỗ trợ.", 404, "TICKET_NOT_FOUND");
+          const canManage = ["support", "manager", "admin"].includes(role);
+          if (!canManage && ticket.customerId !== user.id) {
+            throw apiError("Bạn không có quyền đóng yêu cầu hỗ trợ này.", 403, "FORBIDDEN");
+          }
+          if (ticket.status === "CLOSED") {
+            throw apiError("Yêu cầu hỗ trợ này đã được đóng trước đó.", 409, "TICKET_CLOSED");
+          }
+          const prevStatus = ticket.status;
+          const now = new Date().toISOString();
+          ticket.status = "CLOSED";
+          ticket.closedAt = now;
+          ticket.updatedAt = now;
+          ticket.history ??= [];
+          ticket.history.push({
+            id: createId("thist"),
+            ticketId: ticket.id,
+            actorId: user.id,
+            actorName: user.fullName,
+            actorRole: role,
+            action: "STATUS_CHANGED",
+            fromStatus: prevStatus,
+            toStatus: "CLOSED",
+            note:
+              normalizeText(payload.note) ||
+              (role === "customer"
+                ? "Khách hàng xác nhận đóng yêu cầu"
+                : "Nhân viên hỗ trợ đã đóng yêu cầu"),
+            createdAt: now,
+          });
+          appendMockAudit(state, {
+            actor: user,
+            action: "SUPPORT_TICKET_STATUS_UPDATED",
+            targetType: "support_ticket",
+            targetId: ticket.id,
+            metadata: { ticketCode: ticket.ticketCode, fromStatus: prevStatus, toStatus: "CLOSED" },
+          });
+          updated = ticket;
+          return state;
+        });
+        return presentMockTicket(readMockState(), updated, { includeDetails: true });
+      },
+    },
+
+    content: {
+      async listPublicFaqs(filters = {}) {
+        const state = readMockState();
+        const cat = filters.category && filters.category !== "all" ? String(filters.category).toUpperCase() : null;
+        const q = normalizeText(filters.q).toLowerCase();
+        const items = (state.faqs ?? [])
+          .filter((f) => f.isPublished)
+          .filter((f) => !cat || f.category === cat)
+          .filter((f) => !q || `${f.question} ${f.answer}`.toLowerCase().includes(q))
+          .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        return collection(items);
+      },
+
+      async listPublicContents(filters = {}) {
+        const state = readMockState();
+        const type = filters.type && filters.type !== "all" ? String(filters.type).toUpperCase() : null;
+        const items = (state.websiteContents ?? [])
+          .filter((c) => c.isPublished)
+          .filter((c) => !type || c.contentType === type)
+          .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        return collection(items);
+      },
+
+      async adminListFaqs(filters = {}) {
+        requireAdmin();
+        const state = readMockState();
+        const cat = filters.category && filters.category !== "all" ? String(filters.category).toUpperCase() : null;
+        const q = normalizeText(filters.q).toLowerCase();
+        const items = (state.faqs ?? [])
+          .filter((f) => !cat || f.category === cat)
+          .filter((f) => {
+            if (filters.published === undefined || filters.published === "all") return true;
+            return Boolean(f.isPublished) === (filters.published === true || filters.published === "true");
+          })
+          .filter((f) => !q || `${f.question} ${f.answer}`.toLowerCase().includes(q))
+          .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        return collection(items);
+      },
+
+      async adminCreateFaq(payload = {}) {
+        const actor = requireAdmin();
+        const question = normalizeText(payload.question);
+        const answer = normalizeText(payload.answer);
+        if (question.length < 5 || answer.length < 5) {
+          throw apiError("Câu hỏi và câu trả lời phải có ít nhất 5 ký tự.", 400, "VALIDATION_ERROR");
+        }
+        const now = new Date().toISOString();
+        let created;
+        updateMockState((state) => {
+          state.faqs ??= [];
+          created = {
+            id: createId("faq"),
+            category: normalizeText(payload.category || "GENERAL").toUpperCase(),
+            question,
+            answer,
+            sortOrder: Number(payload.sortOrder ?? 0) || 0,
+            isPublished: payload.isPublished !== false,
+            createdAt: now,
+            updatedAt: now,
+          };
+          state.faqs.push(created);
+          appendMockAudit(state, {
+            actor,
+            action: "FAQ_CREATED",
+            targetType: "faq",
+            targetId: created.id,
+            metadata: { category: created.category, isPublished: created.isPublished },
+          });
+          return state;
+        });
+        return clone(created);
+      },
+
+      async adminUpdateFaq(id, patch = {}) {
+        const actor = requireAdmin();
+        let updated;
+        updateMockState((state) => {
+          const faq = (state.faqs ?? []).find((f) => f.id === id);
+          if (!faq) throw apiError("Không tìm thấy mục FAQ.", 404, "FAQ_NOT_FOUND");
+          if (patch.category !== undefined) faq.category = normalizeText(patch.category).toUpperCase();
+          if (patch.question !== undefined) faq.question = normalizeText(patch.question);
+          if (patch.answer !== undefined) faq.answer = normalizeText(patch.answer);
+          if (patch.sortOrder !== undefined) faq.sortOrder = Number(patch.sortOrder) || 0;
+          if (patch.isPublished !== undefined) faq.isPublished = Boolean(patch.isPublished);
+          faq.updatedAt = new Date().toISOString();
+          appendMockAudit(state, {
+            actor,
+            action: "FAQ_UPDATED",
+            targetType: "faq",
+            targetId: id,
+            metadata: { isPublished: faq.isPublished },
+          });
+          updated = faq;
+          return state;
+        });
+        return clone(updated);
+      },
+
+      async adminDeleteFaq(id) {
+        const actor = requireAdmin();
+        updateMockState((state) => {
+          const idx = (state.faqs ?? []).findIndex((f) => f.id === id);
+          if (idx === -1) throw apiError("Không tìm thấy mục FAQ.", 404, "FAQ_NOT_FOUND");
+          state.faqs.splice(idx, 1);
+          appendMockAudit(state, {
+            actor,
+            action: "FAQ_DELETED",
+            targetType: "faq",
+            targetId: id,
+          });
+          return state;
+        });
+        return { id, deleted: true };
+      },
+
+      async adminListContents(filters = {}) {
+        requireAdmin();
+        const state = readMockState();
+        const type = filters.type && filters.type !== "all" ? String(filters.type).toUpperCase() : null;
+        const items = (state.websiteContents ?? [])
+          .filter((c) => !type || c.contentType === type)
+          .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        return collection(items);
+      },
+
+      async adminCreateContent(payload = {}) {
+        const actor = requireAdmin();
+        const slug = normalizeText(payload.slug).toLowerCase();
+        const title = normalizeText(payload.title);
+        const body = normalizeText(payload.body);
+        if (!/^[a-z0-9-]+$/.test(slug) || title.length < 3 || body.length < 10) {
+          throw apiError("Thông tin nội dung website chưa hợp lệ.", 400, "VALIDATION_ERROR");
+        }
+        const now = new Date().toISOString();
+        let created;
+        updateMockState((state) => {
+          state.websiteContents ??= [];
+          if (state.websiteContents.some((c) => c.slug === slug)) {
+            throw apiError("Slug nội dung đã tồn tại.", 409, "CONTENT_SLUG_EXISTS");
+          }
+          created = {
+            id: createId("content"),
+            slug,
+            contentType: normalizeText(payload.contentType || "POLICY").toUpperCase(),
+            title,
+            summary: normalizeText(payload.summary),
+            body,
+            sortOrder: Number(payload.sortOrder ?? 0) || 0,
+            isPublished: payload.isPublished !== false,
+            createdAt: now,
+            updatedAt: now,
+          };
+          state.websiteContents.push(created);
+          appendMockAudit(state, {
+            actor,
+            action: "CONTENT_CREATED",
+            targetType: "website_content",
+            targetId: created.id,
+            metadata: { slug: created.slug, isPublished: created.isPublished },
+          });
+          return state;
+        });
+        return clone(created);
+      },
+
+      async adminUpdateContent(id, patch = {}) {
+        const actor = requireAdmin();
+        let updated;
+        updateMockState((state) => {
+          const item = (state.websiteContents ?? []).find((c) => c.id === id);
+          if (!item) throw apiError("Không tìm thấy nội dung website.", 404, "CONTENT_NOT_FOUND");
+          if (patch.contentType !== undefined) item.contentType = normalizeText(patch.contentType).toUpperCase();
+          if (patch.title !== undefined) item.title = normalizeText(patch.title);
+          if (patch.summary !== undefined) item.summary = normalizeText(patch.summary);
+          if (patch.body !== undefined) item.body = normalizeText(patch.body);
+          if (patch.sortOrder !== undefined) item.sortOrder = Number(patch.sortOrder) || 0;
+          if (patch.isPublished !== undefined) item.isPublished = Boolean(patch.isPublished);
+          item.updatedAt = new Date().toISOString();
+          appendMockAudit(state, {
+            actor,
+            action: "CONTENT_UPDATED",
+            targetType: "website_content",
+            targetId: id,
+            metadata: { slug: item.slug, isPublished: item.isPublished },
+          });
+          updated = item;
+          return state;
+        });
+        return clone(updated);
       },
     },
   };
@@ -1604,12 +3102,17 @@ export const mockApi = createMockApi();
 
 export function resetMockApi() {
   registeredCredentials.clear();
+  mockPasswordOverrides.clear();
+  mockResetTokens.clear();
   clearApiSession();
   try {
-    if (typeof localStorage !== "undefined")
+    if (typeof localStorage !== "undefined") {
       localStorage.removeItem("cloudstay.mock-session.v1");
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    }
   } catch {
     // The in-memory reset still succeeds when browser storage is unavailable.
   }
+  void changeAppLanguage("vi", { persist: false });
   return resetMockState();
 }

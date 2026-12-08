@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { ApiError } from "./errors";
 import { clearApiSession, getApiSession } from "./session";
 
@@ -11,36 +12,69 @@ function buildUrl(baseUrl, path, query) {
   return url.toString();
 }
 
-function humanMessage(status, payload) {
-  if (typeof payload?.message === "string") return payload.message;
-  if (status === 401)
-    return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
-  if (status === 403) return "Bạn không có quyền thực hiện thao tác này.";
-  if (status === 409)
-    return "Phòng vừa được khách khác đặt trong khoảng thời gian này.";
-  if (status >= 500) return "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.";
-  return "Yêu cầu không thể hoàn tất.";
+function generateRequestId() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function announceUnauthorized() {
+function humanMessage(status, payload) {
+  if (typeof payload?.message === "string" && payload.message.trim()) {
+    return payload.message;
+  }
+  if (status === 401) return i18n.t("common:errors.http401");
+  if (status === 403) return i18n.t("common:errors.http403");
+  if (status === 404) return i18n.t("common:errors.http404");
+  if (status === 409) return i18n.t("common:errors.http409");
+  if (status === 429) return i18n.t("common:errors.http429");
+  if (status >= 500) return i18n.t("common:errors.http500");
+  return i18n.t("common:errors.httpDefault");
+}
+
+function announceUnauthorized(reason = "SESSION_EXPIRED") {
   clearApiSession();
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("cloudstay:unauthorized"));
+    window.dispatchEvent(
+      new CustomEvent("cloudstay:unauthorized", { detail: { reason } }),
+    );
   }
 }
 
-export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
+export function createHttpClient({ baseUrl, timeoutMs = 30_000 }) {
   return async function request(path, options = {}) {
+    const callerSignal = options.signal;
+    if (callerSignal?.aborted) {
+      throw new ApiError("Yêu cầu đã được hủy.", {
+        code: "ABORTED",
+        status: 0,
+      });
+    }
+
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, options.timeoutMs ?? timeoutMs);
+
+    const onCallerAbort = () => controller.abort();
+    callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+
     const token = getApiSession().accessToken;
     const headers = new Headers(options.headers);
     const isFormData =
       typeof FormData !== "undefined" && options.body instanceof FormData;
     headers.set("Accept", "application/json");
-    if (options.body !== undefined && !isFormData)
+    if (!headers.has("X-Request-Id")) {
+      headers.set("X-Request-Id", generateRequestId());
+    }
+    if (options.body !== undefined && !isFormData) {
       headers.set("Content-Type", "application/json");
-    if (token) headers.set("Authorization", `Bearer ${token}`);
+    }
+    if (token && !options.skipAuth) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
 
     try {
       const response = await fetch(buildUrl(baseUrl, path, options.query), {
@@ -57,10 +91,12 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
 
       const contentType = response.headers.get("content-type") ?? "";
       let payload = null;
-      if (response.status === 401) announceUnauthorized();
 
       if (response.status !== 204) {
         if (!contentType.toLowerCase().includes("json")) {
+          if (response.status === 401 && !options.skipUnauthorizedHandler) {
+            announceUnauthorized("HTTP_401");
+          }
           if (!response.ok) {
             throw new ApiError(humanMessage(response.status, null), {
               status: response.status,
@@ -68,7 +104,7 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
             });
           }
           throw new ApiError(
-            "Máy chủ trả về dữ liệu không đúng định dạng JSON.",
+            i18n.t("common:errors.nonJson"),
             {
               status: response.status,
               code: "INVALID_RESPONSE",
@@ -78,7 +114,10 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
         try {
           payload = await response.json();
         } catch (cause) {
-          throw new ApiError("Máy chủ trả về dữ liệu JSON không hợp lệ.", {
+          if (response.status === 401 && !options.skipUnauthorizedHandler) {
+            announceUnauthorized("HTTP_401");
+          }
+          throw new ApiError(i18n.t("common:errors.invalidJson"), {
             status: response.status,
             code: "INVALID_RESPONSE",
             cause,
@@ -86,11 +125,30 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
         }
       }
 
+      const errorPayload = payload?.error ?? payload;
+      const errorCode = errorPayload?.code ?? `HTTP_${response.status}`;
+
+      if (response.status === 401 && !options.skipUnauthorizedHandler) {
+        const nonSessionErrors = new Set([
+          "INVALID_CREDENTIALS",
+          "INVALID_CURRENT_PASSWORD",
+        ]);
+        if (!nonSessionErrors.has(errorCode)) {
+          announceUnauthorized(errorCode);
+        }
+      } else if (
+        response.status === 403 &&
+        errorCode === "ACCOUNT_LOCKED" &&
+        token &&
+        !options.skipUnauthorizedHandler
+      ) {
+        announceUnauthorized("ACCOUNT_LOCKED");
+      }
+
       if (!response.ok) {
-        const errorPayload = payload?.error ?? payload;
         throw new ApiError(humanMessage(response.status, errorPayload), {
           status: response.status,
-          code: errorPayload?.code ?? `HTTP_${response.status}`,
+          code: errorCode,
           details: errorPayload?.details ?? payload,
         });
       }
@@ -117,8 +175,15 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
     } catch (error) {
       if (error instanceof ApiError) throw error;
       if (error?.name === "AbortError") {
+        if (callerSignal?.aborted && !timedOut) {
+          throw new ApiError(i18n.t("common:errors.aborted"), {
+            code: "ABORTED",
+            status: 0,
+            cause: error,
+          });
+        }
         throw new ApiError(
-          "Yêu cầu mất quá nhiều thời gian. Chưa thể xác nhận thao tác đã thành công.",
+          i18n.t("common:errors.timeout"),
           {
             code: "TIMEOUT",
             cause: error,
@@ -126,7 +191,7 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
         );
       }
       throw new ApiError(
-        "Không thể kết nối tới máy chủ. Hãy kiểm tra mạng rồi thử lại.",
+        i18n.t("common:errors.network"),
         {
           code: "NETWORK_ERROR",
           cause: error,
@@ -134,6 +199,7 @@ export function createHttpClient({ baseUrl, timeoutMs = 10_000 }) {
       );
     } finally {
       clearTimeout(timeout);
+      callerSignal?.removeEventListener("abort", onCallerAbort);
     }
   };
 }

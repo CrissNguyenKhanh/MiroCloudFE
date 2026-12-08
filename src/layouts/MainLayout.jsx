@@ -1,10 +1,19 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import Footer from '../components/common/Footer'
 import Header from '../components/common/Header'
+import LiveChatWidget from '../features/platform/support/LiveChatWidget'
 
 export default function MainLayout() {
+  const { t } = useTranslation('common')
   const location = useLocation()
+  const isAuthScreen =
+    location.pathname === '/login' ||
+    location.pathname === '/register' ||
+    location.pathname === '/forgot-password' ||
+    location.pathname === '/reset-password' ||
+    location.pathname === '/auth/google/callback'
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -12,12 +21,13 @@ export default function MainLayout() {
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main-content">Bỏ qua điều hướng</a>
+      <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <Header />
       <main id="main-content">
         <Outlet />
       </main>
-      <Footer />
+      {!isAuthScreen && <Footer />}
+      {!isAuthScreen && <LiveChatWidget />}
     </div>
   )
 }
