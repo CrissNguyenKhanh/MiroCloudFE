@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Bell,
+  CalendarCheck2,
   ChevronDown,
+  Headset,
   LogOut,
   Menu,
   ShieldCheck,
@@ -10,67 +12,89 @@ import {
   X,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { api } from "../../api";
+import { getErrorMessage } from "../../api/errors";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
+import NotificationDropdown from "../../features/platform/notifications/NotificationDropdown";
 import {
   createNotificationSocket,
+  dispatchNotificationsChanged,
   NOTIFICATION_CREATED_EVENT,
   NOTIFICATIONS_CHANGED_EVENT,
 } from "../../realtime/notificationSocket";
+import { getDefaultRouteForRole, ROLES } from "../../shared/auth/rbac";
+import { Avatar } from "../../shared/ui";
 import Brand from "./Brand";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 const NOTIFICATION_POLL_INTERVAL_MS = 60_000;
 
 const navItems = [
-  { to: "/", label: "Trang chủ", end: true },
-  { to: "/rooms", label: "Phòng" },
-  { to: "/bookings", label: "Đơn của tôi", protected: true },
-  { to: "/notifications", label: "Thông báo", protected: true },
+  { to: "/", key: "home", end: true },
+  { to: "/rooms", key: "rooms" },
+  { to: "/help", key: "help" },
+  { to: "/bookings", key: "myBookings", protected: true },
+  { to: "/notifications", key: "notifications", protected: true },
 ];
 
 export default function Header() {
+  const { t } = useTranslation("common");
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const [recentNotifications, setRecentNotifications] = useState([]);
+  const [markingAll, setMarkingAll] = useState(false);
+  const { user, role, isAuthenticated, isAdmin, isStaff, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+
+  const fetchHeaderNotifications = useCallback(async (signal) => {
+    const hasUnreadEndpoint = typeof api?.notifications?.unreadCount === "function";
+    const [listResult, countResult] = await Promise.all([
+      api.notifications.mine({ limit: 8 }),
+      hasUnreadEndpoint ? api.notifications.unreadCount().catch(() => null) : Promise.resolve(null),
+    ]);
+    const items = listResult?.data ?? [];
+    setRecentNotifications(items);
+
+    const resolvedUnread =
+      typeof countResult === "number"
+        ? countResult
+        : typeof listResult?.meta?.unreadCount === "number"
+          ? listResult.meta.unreadCount
+          : items.filter((notification) => notification.read === false).length;
+    setUnreadCount(resolvedUnread);
+
+    if (signal?.event_type === "BOOKING_CANCELLED") {
+      const notification = items.find(
+        (item) => item.id === signal.notification_id,
+      );
+      const cancelledBy = notification?.payload?.cancelledBy;
+      if (
+        typeof cancelledBy === "string" &&
+        cancelledBy.toUpperCase() === "ADMIN"
+      ) {
+        showToast(t("notifications.adminCancelledBookingToast"), "info");
+      }
+    }
+  }, [showToast, t]);
 
   useEffect(() => {
     if (!isAuthenticated) {
       setUnreadCount(0);
+      setRecentNotifications([]);
       return undefined;
     }
 
     let active = true;
-    let latestRequest = 0;
     setUnreadCount(0);
 
     const refreshNotifications = async (signal) => {
-      const requestId = ++latestRequest;
       try {
-        const result = await api.notifications.mine();
-        if (active) {
-          if (requestId === latestRequest) {
-            setUnreadCount(
-              result.data.filter((notification) => notification.read === false)
-                .length,
-            );
-          }
-          if (signal?.event_type === "BOOKING_CANCELLED") {
-            const notification = result.data.find(
-              (item) => item.id === signal.notification_id,
-            );
-            const cancelledBy = notification?.payload?.cancelledBy;
-            if (
-              typeof cancelledBy === "string" &&
-              cancelledBy.toUpperCase() === "ADMIN"
-            ) {
-              showToast("Đặt phòng của bạn đã bị quản trị viên hủy.", "info");
-            }
-          }
-        }
+        if (!active) return;
+        await fetchHeaderNotifications(signal);
       } catch {
         // Header polling is best-effort. Keep the current count and avoid noisy toasts.
       }
@@ -106,7 +130,7 @@ export default function Header() {
       );
       socket.close();
     };
-  }, [isAuthenticated, showToast, user?.id]);
+  }, [fetchHeaderNotifications, isAuthenticated, user?.id]);
 
   useEffect(() => {
     if (!menuOpen && !accountOpen) return undefined;
@@ -126,10 +150,48 @@ export default function Header() {
   };
 
   const handleLogout = () => {
-    logout();
     closeMenus();
-    navigate("/");
+    navigate("/", { replace: true });
+    logout();
   };
+
+  const handleMarkRead = async (id) => {
+    if (typeof api?.notifications?.markRead !== "function") return;
+    try {
+      const updated = await api.notifications.markRead(id);
+      setRecentNotifications((current) =>
+        current.map((item) => (item.id === id ? updated : item)),
+      );
+      setUnreadCount((current) => Math.max(0, current - 1));
+      dispatchNotificationsChanged();
+    } catch (error) {
+      showToast(getErrorMessage(error), "error");
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (typeof api?.notifications?.markAllRead !== "function") return;
+    setMarkingAll(true);
+    try {
+      await api.notifications.markAllRead();
+      setRecentNotifications((current) =>
+        current.map((item) => ({ ...item, read: true })),
+      );
+      setUnreadCount(0);
+      dispatchNotificationsChanged();
+      showToast(t("notifications.markAllReadSuccess"));
+    } catch (error) {
+      showToast(getErrorMessage(error), "error");
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  const portalTarget = isAdmin
+    ? { to: "/admin", label: t("portals.admin") }
+    : isStaff
+      ? { to: getDefaultRouteForRole(role), label: t("portals.workPortal") }
+      : null;
 
   return (
     <header className="site-header">
@@ -140,7 +202,7 @@ export default function Header() {
           type="button"
           aria-expanded={menuOpen}
           aria-controls="primary-navigation"
-          aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
+          aria-label={menuOpen ? t("nav.closeMenu") : t("nav.openMenu")}
           onClick={() => setMenuOpen((open) => !open)}
         >
           {menuOpen ? <X /> : <Menu />}
@@ -149,7 +211,7 @@ export default function Header() {
         <nav
           id="primary-navigation"
           className={`header__nav${menuOpen ? " header__nav--open" : ""}`}
-          aria-label="Điều hướng chính"
+          aria-label={t("nav.primaryAria")}
         >
           {navItems.map((item) => {
             if (item.protected && !isAuthenticated) return null;
@@ -165,12 +227,9 @@ export default function Header() {
                   return `${isActive ? "nav-link nav-link--active" : "nav-link"}${badgeClass}`;
                 }}
               >
-                <span>{item.label}</span>
+                <span>{t(`nav.${item.key}`)}</span>
                 {item.to === "/notifications" && unreadCount > 0 && (
-                  <span
-                    className="notification-badge"
-                    aria-label={`${unreadCount} thông báo chưa đọc`}
-                  >
+                  <span className="notification-badge" aria-hidden="true">
                     {unreadCount}
                   </span>
                 )}
@@ -178,53 +237,89 @@ export default function Header() {
             );
           })}
 
+          <LanguageSwitcher compact />
+
           {isAuthenticated ? (
-            <div className="account-menu">
-              <button
-                type="button"
-                className="account-menu__trigger"
-                aria-expanded={accountOpen}
-                onClick={() => setAccountOpen((open) => !open)}
-              >
-                <span className="account-menu__avatar">
-                  {user.fullName?.charAt(0) ?? "C"}
-                </span>
-                <span className="account-menu__label">
-                  {user.fullName?.split(" ").at(-1)}
-                </span>
-                <ChevronDown size={15} aria-hidden="true" />
-              </button>
-              {accountOpen && (
-                <div className="account-menu__popover">
-                  <div className="account-menu__summary">
-                    <strong>{user.fullName}</strong>
-                    <span>{user.email}</span>
-                  </div>
-                  <NavLink to="/notifications" onClick={closeMenus}>
-                    <Bell size={17} /> Thông báo
-                  </NavLink>
-                  <NavLink to="/reviews" onClick={closeMenus}>
-                    <Star size={17} /> Đánh giá của tôi
-                  </NavLink>
-                  {isAdmin && (
-                    <NavLink to="/admin" onClick={closeMenus}>
-                      <ShieldCheck size={17} /> Quản trị
+            <div className="header__actions">
+              <NotificationDropdown
+                unreadCount={unreadCount}
+                notifications={recentNotifications}
+                onMarkRead={handleMarkRead}
+                onMarkAllRead={handleMarkAllRead}
+                busy={markingAll}
+                viewAllTo={role === ROLES.ADMIN ? "/admin/notifications" : "/notifications"}
+              />
+
+              <div className="account-menu">
+                <button
+                  type="button"
+                  className="account-menu__trigger"
+                  aria-expanded={accountOpen}
+                  onClick={() => setAccountOpen((open) => !open)}
+                >
+                  <Avatar
+                    src={user?.avatarUrl}
+                    name={user?.fullName}
+                    email={user?.email}
+                    size="sm"
+                  />
+                  <span className="account-menu__label">
+                    {user?.fullName?.split(" ").at(-1) || user?.email}
+                  </span>
+                  <ChevronDown size={15} aria-hidden="true" />
+                </button>
+                {accountOpen && (
+                  <div className="account-menu__popover">
+                    <div className="account-menu__summary">
+                      <strong>{user?.fullName}</strong>
+                      <span>{user?.email}</span>
+                    </div>
+                    <NavLink to="/account" onClick={closeMenus}>
+                      <UserRound size={17} /> {t("nav.profile")}
                     </NavLink>
-                  )}
-                  <button type="button" onClick={handleLogout}>
-                    <LogOut size={17} /> Đăng xuất
-                  </button>
-                </div>
-              )}
+                    <NavLink to="/bookings" onClick={closeMenus}>
+                      <CalendarCheck2 size={17} /> {t("nav.myBookings")}
+                    </NavLink>
+                    <NavLink to="/reviews" onClick={closeMenus}>
+                      <Star size={17} /> {t("nav.myReviews")}
+                    </NavLink>
+                    <NavLink to="/notifications" onClick={closeMenus}>
+                      <Bell size={17} /> {t("nav.notifications")}
+                    </NavLink>
+                    {role === ROLES.CUSTOMER && (
+                      <NavLink to="/account/support" onClick={closeMenus}>
+                        <Headset size={17} /> {t("nav.mySupport")}
+                      </NavLink>
+                    )}
+                    {portalTarget && (
+                      <NavLink to={portalTarget.to} onClick={closeMenus}>
+                        <ShieldCheck size={17} /> {portalTarget.label}
+                      </NavLink>
+                    )}
+                    <button type="button" onClick={handleLogout}>
+                      <LogOut size={17} /> {t("nav.logout")}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
-            <NavLink
-              className="button button--small button--navy"
-              to="/login"
-              onClick={closeMenus}
-            >
-              <UserRound size={16} /> Đăng nhập
-            </NavLink>
+            <div className="header__actions">
+              <NavLink
+                className="button button--small button--outline"
+                to="/register"
+                onClick={closeMenus}
+              >
+                {t("nav.register")}
+              </NavLink>
+              <NavLink
+                className="button button--small button--navy"
+                to="/login"
+                onClick={closeMenus}
+              >
+                <UserRound size={16} /> {t("nav.login")}
+              </NavLink>
+            </div>
           )}
         </nav>
       </div>

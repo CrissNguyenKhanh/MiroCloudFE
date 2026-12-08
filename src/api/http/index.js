@@ -1,12 +1,14 @@
 import { createHttpClient } from "../client";
 import { apiConfig } from "../config";
 import { createBookingsHttpApi } from "./bookings";
+import { createContentHttpApi } from "./content";
 import { createIdentityHttpApi } from "./identity";
 import { createMediaHttpApi } from "./media";
 import { createNotificationsHttpApi } from "./notifications";
 import { createPaymentsHttpApi } from "./payments";
 import { createReviewsHttpApi } from "./reviews";
 import { createRoomsHttpApi } from "./rooms";
+import { createSupportHttpApi } from "./support";
 
 export function createHttpApi(config = apiConfig) {
   const timeoutMs = config.timeoutMs ?? apiConfig.timeoutMs;
@@ -31,6 +33,8 @@ export function createHttpApi(config = apiConfig) {
     media: createMediaHttpApi(bookingRequest),
     reviews: createReviewsHttpApi(bookingRequest),
     notifications: createNotificationsHttpApi(notificationRequest),
+    support: createSupportHttpApi(identityRequest),
+    content: createContentHttpApi(identityRequest),
   };
 }
 

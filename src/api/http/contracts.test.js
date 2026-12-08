@@ -443,37 +443,310 @@ describe("verified backend HTTP contracts", () => {
     expect(booking).toMatchObject({ canReview: false, reviewId: "review-1" });
   });
 
-  it("marks notifications individually and reports partial mark-all failure without /read-all", async () => {
-    let listCount = 0;
+  it("uses notification filters, unread-count, and PATCH /read-all endpoints", async () => {
     const request = vi.fn(async (path) => {
       if (path === "/api/v1/notifications") {
-        listCount += 1;
-        return listCount === 1
-          ? [
-              { id: "n-1", read: false },
-              { id: "n-2", read: false },
-            ]
-          : [
-              { id: "n-1", read: true },
-              { id: "n-2", read: false },
-            ];
+        return {
+          data: [{ id: "n-1", type: "BOOKING_CREATED", read_at: null }],
+          meta: { page: 1, limit: 20, total: 1, unread_count: 1 },
+        };
       }
-      if (path.includes("n-1")) return { id: "n-1", read: true };
-      throw Object.assign(new Error("failed"), { code: "NETWORK_ERROR" });
+      if (path === "/api/v1/notifications/unread-count") {
+        return { unread_count: 3 };
+      }
+      if (path === "/api/v1/notifications/read-all") {
+        return { updated_count: 3, unread_count: 0 };
+      }
+      return { id: "n-1", read_at: "2026-12-05T10:00:00.000Z" };
     });
 
-    const result = await createNotificationsHttpApi(request).markAllRead();
-
-    expect(result).toMatchObject({
-      attemptedCount: 2,
-      updatedCount: 1,
-      failedCount: 1,
+    const notifications = createNotificationsHttpApi(request);
+    const list = await notifications.mine({
+      status: "unread",
+      type: "booking_created",
+      page: 1,
+      limit: 20,
     });
-    expect(request.mock.calls.map(([path]) => path)).toEqual([
-      "/api/v1/notifications",
-      "/api/v1/notifications/n-1/read",
-      "/api/v1/notifications/n-2/read",
-      "/api/v1/notifications",
+    const unread = await notifications.unreadCount();
+    const readAll = await notifications.markAllRead();
+
+    expect(list.data[0]).toMatchObject({ id: "n-1", read: false });
+    expect(list.meta).toMatchObject({ total: 1, unreadCount: 1 });
+    expect(unread).toBe(3);
+    expect(readAll).toMatchObject({
+      updatedCount: 3,
+      unreadCount: 0,
+      failedCount: 0,
+    });
+    expect(request.mock.calls).toEqual([
+      [
+        "/api/v1/notifications",
+        { query: { status: "unread", type: "BOOKING_CREATED", page: 1, limit: 20 } },
+      ],
+      ["/api/v1/notifications/unread-count"],
+      ["/api/v1/notifications/read-all", { method: "PATCH" }],
     ]);
+  });
+
+  it("maps CloudStay 2.0 identity profile, password, staff, dashboard, audit, and settings contracts", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            id: "u-1",
+            email: "user@cloudstay.vn",
+            full_name: "Nguyễn An",
+            phone: "0901234567",
+            preferred_language: "en",
+            role: "USER",
+            status: "ACTIVE",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ data: { updated: true, reauthentication_required: true } }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            data: {
+              id: "staff-1",
+              email: "staff@cloudstay.vn",
+              full_name: "Lê Tân",
+              role: "RECEPTIONIST",
+              status: "ACTIVE",
+            },
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            summary: { total_users: 10, total_customers: 7, total_staff: 2, total_admins: 1, active_users: 9, locked_users: 1 },
+            role_breakdown: { USER: 5, CUSTOMER: 2, ADMIN: 1 },
+            registrations_by_day: [{ date: "2026-12-05", count: 2 }],
+            recent_users: [],
+            recent_audit_logs: [],
+            notifications: { unread_count: null, available: false },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: [{ key: "hotel_name", value: "CloudStay Saigon", is_public: true }],
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const { identity } = createApi();
+
+    const updatedProfile = await identity.updateMe({
+      fullName: "Nguyễn An",
+      phone: "",
+      avatarUrl: null,
+      preferredLanguage: "en",
+    });
+    const pwRes = await identity.changePassword({
+      currentPassword: "OldPassword1!",
+      newPassword: "NewPassword1!",
+    });
+    const staff = await identity.createStaff({
+      email: "staff@cloudstay.vn",
+      password: "Password123!",
+      fullName: "Lê Tân",
+      role: "receptionist",
+    });
+    const dash = await identity.getDashboard({ days: 7 });
+    const settings = await identity.updateAdminSettings({
+      hotelName: "CloudStay Saigon",
+      invalidUnknownKey: "ignored",
+    });
+
+    expect(updatedProfile.role).toBe("customer");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      full_name: "Nguyễn An",
+      phone: null,
+      avatar_url: null,
+      preferred_language: "en",
+    });
+    expect(pwRes).toEqual({ updated: true, reauthenticationRequired: true });
+    expect(staff.role).toBe("receptionist");
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({
+      email: "staff@cloudstay.vn",
+      role: "RECEPTIONIST",
+    });
+    expect(dash.roleBreakdown.customer).toBe(7);
+    expect(dash.notifications).toEqual({ unreadCount: null, available: false });
+    expect(settings.data[0]).toMatchObject({ key: "hotel_name", value: "CloudStay Saigon" });
+    expect(JSON.parse(fetchMock.mock.calls[4][1].body)).toEqual({
+      hotel_name: "CloudStay Saigon",
+    });
+  });
+
+  it("maps K13/K14 support tickets and K17 FAQ/CMS HTTP contracts accurately", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            data: {
+              id: "t-1",
+              ticket_code: "SUP-ABC123",
+              category: "COMPLAINT",
+              priority: "HIGH",
+              booking_code: "CS-101",
+              status: "OPEN",
+            },
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            id: "t-1",
+            ticket_code: "SUP-ABC123",
+            status: "IN_PROGRESS",
+            assigned_to: "sup-1",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            data: {
+              message: { id: "m-1", sender_role: "SUPPORT", body: "Đã tiếp nhận" },
+              ticket: { id: "t-1", status: "IN_PROGRESS", messages: [] },
+            },
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { id: "t-1", status: "RESOLVED", resolution_note: "Hoàn tất" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: [
+            { id: "faq-1", category: "BOOKING", question: "Q1?", answer: "A1", is_published: true, sort_order: 1 },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { id: "faq-1", is_published: false },
+        }),
+      );
+
+    vi.stubGlobal("fetch", fetchMock);
+    const { support, content } = createApi();
+
+    const created = await support.createTicket({
+      category: "complaint",
+      bookingCode: "CS-101",
+      subject: "Vấn đề phòng",
+      description: "Mô tả chi tiết vượt quá mười ký tự.",
+    });
+    const claimed = await support.claim("t-1");
+    const replied = await support.reply("t-1", { body: "Đã tiếp nhận" });
+    const resolved = await support.updateStatus("t-1", {
+      status: "RESOLVED",
+      resolutionNote: "Hoàn tất",
+    });
+    const publicFaqs = await content.listPublicFaqs({ category: "booking" });
+    const hiddenFaq = await content.adminUpdateFaq("faq-1", { isPublished: false });
+
+    expect(created).toMatchObject({
+      ticketCode: "SUP-ABC123",
+      category: "COMPLAINT",
+      priority: "HIGH",
+      bookingCode: "CS-101",
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      category: "COMPLAINT",
+      booking_code: "CS-101",
+      subject: "Vấn đề phòng",
+      description: "Mô tả chi tiết vượt quá mười ký tự.",
+    });
+    expect(claimed.status).toBe("IN_PROGRESS");
+    expect(replied.message.senderRole).toBe("support");
+    expect(resolved.resolutionNote).toBe("Hoàn tất");
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({
+      status: "RESOLVED",
+      resolution_note: "Hoàn tất",
+    });
+    expect(publicFaqs.data[0]).toMatchObject({ id: "faq-1", isPublished: true, sortOrder: 1 });
+    expect(hiddenFaq.isPublished).toBe(false);
+  });
+
+  it("maps K03 forgot/reset password, K05 avatar upload/remove, and customer ticket close HTTP contracts", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ data: { accepted: true, message: "Nếu email tồn tại..." } }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ data: { reset: true, reauthentication_required: true } }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            id: "u-1",
+            email: "guest@cloudstay.vn",
+            full_name: "Guest",
+            avatar_url: "https://cdn.example/avatar.png",
+            role: "CUSTOMER",
+            status: "ACTIVE",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            id: "u-1",
+            email: "guest@cloudstay.vn",
+            full_name: "Guest",
+            avatar_url: null,
+            role: "CUSTOMER",
+            status: "ACTIVE",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { id: "t-1", ticket_code: "SUP-ABC123", status: "CLOSED" },
+        }),
+      );
+
+    vi.stubGlobal("fetch", fetchMock);
+    const { identity, support } = createApi();
+
+    const forgotRes = await identity.forgotPassword({ email: "Guest@CloudStay.vn" });
+    const resetRes = await identity.resetPassword({
+      token: "valid-reset-token-at-least-twenty-chars",
+      newPassword: "NewPassword123!",
+    });
+    const fakePng = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], "av.png", {
+      type: "image/png",
+    });
+    const uploadedUser = await identity.uploadAvatar(fakePng);
+    const removedUser = await identity.removeAvatar();
+    const closedTicket = await support.closeTicket("t-1", { note: "Xong rồi" });
+
+    expect(forgotRes.accepted).toBe(true);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: "guest@cloudstay.vn" });
+    expect(resetRes).toEqual({ reset: true, reauthenticationRequired: true });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      token: "valid-reset-token-at-least-twenty-chars",
+      new_password: "NewPassword123!",
+    });
+    expect(fetchMock.mock.calls[2][1].body).toBeInstanceOf(FormData);
+    expect(uploadedUser.avatarUrl).toBe("https://cdn.example/avatar.png");
+    expect(fetchMock.mock.calls[3][1].method).toBe("DELETE");
+    expect(removedUser.avatarUrl).toBeNull();
+    expect(closedTicket.status).toBe("CLOSED");
   });
 });

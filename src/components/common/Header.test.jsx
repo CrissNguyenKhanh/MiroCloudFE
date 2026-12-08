@@ -238,4 +238,24 @@ describe('Header notification realtime and fallback', () => {
     view.unmount()
     expect(mocks.socketClose).toHaveBeenCalledTimes(1)
   })
+
+  it('opens and toggles NotificationDropdown on button click', async () => {
+    vi.useRealTimers()
+    const { fireEvent } = await import('@testing-library/react')
+    mocks.mine.mockResolvedValue({
+      data: [{ id: 'n-1', title: 'Xác nhận phòng', message: 'Đơn đã được duyệt', read: false }],
+    })
+
+    renderHeader()
+    const bellButton = await screen.findByRole('button', { name: 'Mở danh sách thông báo' })
+    expect(bellButton).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.mouseDown(bellButton)
+    fireEvent.click(bellButton)
+    expect(bellButton).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Xác nhận phòng')).toBeVisible()
+
+    fireEvent.mouseDown(document.body)
+    expect(bellButton).toHaveAttribute('aria-expanded', 'false')
+  })
 })

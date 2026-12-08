@@ -91,7 +91,7 @@ describe("AdminLayout notification realtime and fallback", () => {
     vi.useRealTimers();
   });
 
-  it("renders seven admin links in the required order, including reviews and notifications", async () => {
+  it("renders platform, booking, and personal admin links including reviews and notifications", async () => {
     render(layoutTree());
     await flushPromises();
     const nav = screen.getByRole("navigation", { name: "Điều hướng quản trị" });
@@ -101,12 +101,20 @@ describe("AdminLayout notification realtime and fallback", () => {
 
     expect(labels).toEqual([
       "Tổng quan",
+      "Tài khoản",
+      "Nhân sự",
+      "Vai trò & Quyền",
+      "Thông báo",
+      "Nhật ký hệ thống",
+      "Cài đặt hệ thống",
+      "Hỗ trợ & Khiếu nại",
+      "FAQ & Nội dung",
       "Phòng",
       "Booking",
       "Đánh giá",
-      "Thông báo",
-      "Tài khoản",
       "Outbox",
+      "Hồ sơ cá nhân",
+      "Bảo mật tài khoản",
     ]);
     expect(
       within(nav).getByRole("link", { name: "Thông báo" }),

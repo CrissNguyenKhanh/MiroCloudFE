@@ -1,5 +1,18 @@
+import { apiConfig } from "../config";
 import { ApiError } from "../errors";
+import { normalizeRole } from "../../shared/auth/rbac";
 import { calculateNights, canCustomerCancel } from "../../utils/date";
+
+export function resolveAvatarUrl(value) {
+  if (typeof value !== "string") return value ?? null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/api/v1/avatars/")) {
+    const base = apiConfig.identityBaseUrl ?? "";
+    return base ? `${base}${trimmed}` : trimmed;
+  }
+  return trimmed;
+}
 
 function isPlainObject(value) {
   if (value === null || typeof value !== "object") return false;
@@ -99,12 +112,82 @@ export function normalizeUser(payload) {
   const user = unwrapEntity(payload, ["user", "account"]);
   if (!isPlainObject(user)) return user ?? null;
 
+  const hasRole = user.role !== undefined && user.role !== null;
+  const normalizedRole = hasRole ? normalizeRole(String(user.role)) : undefined;
+
   return {
     ...user,
     fullName: user.fullName ?? user.name,
-    role: typeof user.role === "string" ? user.role.toLowerCase() : user.role,
+    phone: user.phone ?? null,
+    avatarUrl: resolveAvatarUrl(user.avatarUrl ?? null),
+    preferredLanguage: user.preferredLanguage ?? "vi",
+    authProvider: user.authProvider ?? "LOCAL",
+    role: hasRole ? normalizedRole : user.role,
     status:
       typeof user.status === "string" ? user.status.toLowerCase() : user.status,
+  };
+}
+
+export function normalizeAuditLog(payload) {
+  const log = fromApi(payload);
+  if (!isPlainObject(log)) return log ?? null;
+  return {
+    ...log,
+    actorRole: log.actorRole ? normalizeRole(String(log.actorRole)) : null,
+    metadata: isPlainObject(log.metadata) ? log.metadata : {},
+  };
+}
+
+export function normalizeAdminSetting(payload) {
+  const setting = fromApi(payload);
+  if (!isPlainObject(setting)) return setting ?? null;
+  return {
+    ...setting,
+    isPublic: Boolean(setting.isPublic),
+  };
+}
+
+export function normalizeDashboardStats(payload) {
+  const raw = fromApi(payload);
+  if (!isPlainObject(raw)) return raw ?? null;
+
+  const roleBreakdown = {};
+  if (isPlainObject(raw.roleBreakdown)) {
+    for (const [roleKey, count] of Object.entries(raw.roleBreakdown)) {
+      const normalized = normalizeRole(roleKey) ?? roleKey.toLowerCase();
+      roleBreakdown[normalized] = (roleBreakdown[normalized] ?? 0) + (Number(count) || 0);
+    }
+  }
+
+  return {
+    summary: {
+      totalUsers: Number(raw.summary?.totalUsers) || 0,
+      totalCustomers: Number(raw.summary?.totalCustomers) || 0,
+      totalStaff: Number(raw.summary?.totalStaff) || 0,
+      totalAdmins: Number(raw.summary?.totalAdmins) || 0,
+      activeUsers: Number(raw.summary?.activeUsers) || 0,
+      lockedUsers: Number(raw.summary?.lockedUsers) || 0,
+    },
+    roleBreakdown,
+    registrationsByDay: Array.isArray(raw.registrationsByDay)
+      ? raw.registrationsByDay.map((entry) => ({
+          date: entry.date,
+          count: Number(entry.count) || 0,
+        }))
+      : [],
+    recentUsers: Array.isArray(raw.recentUsers)
+      ? raw.recentUsers.map(normalizeUser)
+      : [],
+    recentAuditLogs: Array.isArray(raw.recentAuditLogs)
+      ? raw.recentAuditLogs.map(normalizeAuditLog)
+      : [],
+    notifications: {
+      unreadCount:
+        typeof raw.notifications?.unreadCount === "number"
+          ? raw.notifications.unreadCount
+          : null,
+      available: Boolean(raw.notifications?.available),
+    },
   };
 }
 
@@ -286,6 +369,7 @@ export function normalizeNotification(payload) {
 
   return {
     ...notification,
+    payload: notificationPayload,
     title:
       notification.title ??
       (isPlainObject(notificationPayload)

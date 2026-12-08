@@ -1,36 +1,117 @@
-import { Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
 import AdminLayout from "./layouts/AdminLayout";
+import DashboardLayout from "./shared/layouts/DashboardLayout";
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import RoomDetailPage from "./pages/RoomDetailPage";
 import LoginPage from "./pages/LoginPage";
+import GoogleCallbackPage from "./pages/GoogleCallbackPage";
 import RegisterPage from "./pages/RegisterPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import { useOptionalAuth } from "./contexts/AuthContext";
 import CheckoutPage from "./pages/CheckoutPage";
 import BookingResultPage from "./pages/BookingResultPage";
 import MyBookingsPage from "./pages/MyBookingsPage";
 import MyReviewsPage from "./pages/MyReviewsPage";
 import NotificationsPage from "./pages/NotificationsPage";
+import AccountLayout from "./features/platform/account/AccountLayout";
+import ProfilePage from "./features/platform/account/ProfilePage";
+import SecurityPage from "./features/platform/account/SecurityPage";
+import CustomerSupportPage from "./features/platform/support/CustomerSupportPage";
+import DesignSystemShowcasePage from "./features/platform/dev/DesignSystemShowcasePage";
+import HelpCenterPage from "./pages/HelpCenterPage";
 import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
 import AdminRoomsPage from "./pages/admin/AdminRoomsPage";
 import AdminBookingsPage from "./pages/admin/AdminBookingsPage";
 import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
 import AdminNotificationsPage from "./pages/admin/AdminNotificationsPage";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
+import AdminStaffPage from "./pages/admin/AdminStaffPage";
+import AdminRolesPage from "./pages/admin/AdminRolesPage";
+import AdminAuditLogsPage from "./pages/admin/AdminAuditLogsPage";
+import AdminSettingsPage from "./pages/admin/AdminSettingsPage";
+import AdminSupportPage from "./pages/admin/AdminSupportPage";
+import AdminFaqContentPage from "./pages/admin/AdminFaqContentPage";
 import AdminOutboxPage from "./pages/admin/AdminOutboxPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import NotFoundPage from "./pages/NotFoundPage";
-import { AdminRoute, ProtectedRoute } from "./routes/ProtectedRoute";
+import { STAFF_PORTAL_ROUTES } from "./routes/moduleRegistry";
+import {
+  AdminRoute,
+  GuestRoute,
+  ProtectedRoute,
+  RoleRoute,
+} from "./routes/ProtectedRoute";
+import { ROLES } from "./shared/auth/rbac";
+
+function LogoutResetWatcher() {
+  const location = useLocation();
+  const auth = useOptionalAuth();
+  const justLoggedOut = Boolean(auth?.justLoggedOut);
+  const clearJustLoggedOut = auth?.clearJustLoggedOut;
+
+  useEffect(() => {
+    if (justLoggedOut && location.pathname === "/") {
+      clearJustLoggedOut?.();
+    }
+  }, [clearJustLoggedOut, justLoggedOut, location.pathname]);
+
+  return null;
+}
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <LogoutResetWatcher />
+      <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
         <Route path="rooms" element={<SearchPage />} />
         <Route path="rooms/:roomId" element={<RoomDetailPage />} />
-        <Route path="login" element={<LoginPage />} />
-        <Route path="register" element={<RegisterPage />} />
+        <Route path="help" element={<HelpCenterPage />} />
+        <Route
+          path="login"
+          element={
+            <GuestRoute>
+              <LoginPage />
+            </GuestRoute>
+          }
+        />
+        <Route
+          path="register"
+          element={
+            <GuestRoute>
+              <RegisterPage />
+            </GuestRoute>
+          }
+        />
+        <Route
+          path="forgot-password"
+          element={
+            <GuestRoute>
+              <ForgotPasswordPage />
+            </GuestRoute>
+          }
+        />
+        <Route
+          path="reset-password"
+          element={
+            <GuestRoute>
+              <ResetPasswordPage />
+            </GuestRoute>
+          }
+        />
+        <Route
+          path="auth/google/callback"
+          element={
+            <GuestRoute>
+              <GoogleCallbackPage />
+            </GuestRoute>
+          }
+        />
         <Route
           path="checkout/:roomId"
           element={
@@ -71,9 +152,35 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="account"
+          element={
+            <ProtectedRoute>
+              <AccountLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<ProfilePage />} />
+          <Route path="profile" element={<Navigate to="/account" replace />} />
+          <Route path="security" element={<SecurityPage />} />
+          <Route
+            path="support"
+            element={
+              <RoleRoute allowedRoles={[ROLES.CUSTOMER]}>
+                <CustomerSupportPage />
+              </RoleRoute>
+            }
+          />
+        </Route>
+
+        {import.meta.env.DEV && (
+          <Route path="dev/ui" element={<DesignSystemShowcasePage />} />
+        )}
+
         <Route path="forbidden" element={<ForbiddenPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+
       <Route
         path="admin"
         element={
@@ -88,8 +195,32 @@ export default function App() {
         <Route path="reviews" element={<AdminReviewsPage />} />
         <Route path="notifications" element={<AdminNotificationsPage />} />
         <Route path="users" element={<AdminUsersPage />} />
+        <Route path="staff" element={<AdminStaffPage />} />
+        <Route path="roles" element={<AdminRolesPage />} />
+        <Route path="audit-logs" element={<AdminAuditLogsPage />} />
+        <Route path="settings" element={<AdminSettingsPage />} />
+        <Route path="support" element={<AdminSupportPage />} />
+        <Route path="faq" element={<AdminFaqContentPage />} />
         <Route path="outbox" element={<AdminOutboxPage />} />
       </Route>
+
+      {STAFF_PORTAL_ROUTES.map((portal) => (
+        <Route
+          key={portal.path}
+          path={portal.path}
+          element={
+            <RoleRoute allowedRoles={portal.allowedRoles}>
+              <DashboardLayout
+                portalTitle="CloudStay Workspace"
+                navAriaLabel="Điều hướng cổng làm việc"
+              />
+            </RoleRoute>
+          }
+        >
+          <Route index element={portal.element} />
+        </Route>
+      ))}
     </Routes>
+    </>
   );
 }

@@ -7,7 +7,7 @@ export const apiConfig = {
   identityBaseUrl: raw.VITE_IDENTITY_API_URL?.replace(/\/$/, "") ?? "",
   bookingBaseUrl: raw.VITE_BOOKING_API_URL?.replace(/\/$/, "") ?? "",
   notificationBaseUrl: raw.VITE_NOTIFICATION_API_URL?.replace(/\/$/, "") ?? "",
-  timeoutMs: Number(raw.VITE_API_TIMEOUT_MS) || 10_000,
+  timeoutMs: Number(raw.VITE_API_TIMEOUT_MS) || 30_000,
 };
 
 export function assertRealApiConfig() {
