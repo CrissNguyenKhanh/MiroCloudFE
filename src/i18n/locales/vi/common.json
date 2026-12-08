@@ -74,12 +74,14 @@
     "roomsOps": "Phòng & Giá",
     "supportDesk": "Chăm sóc KH",
     "personalAccount": "Tài khoản cá nhân",
-    "workPortal": "Cổng công việc"
+    "workPortal": "Cổng công việc",
+    "operations": "Cổng vận hành"
   },
   "navGroups": {
     "platform": "Nền tảng & Quản trị",
     "booking-ops": "Phòng & Đặt chỗ",
-    "staff-workspace": "Không gian làm việc",
+    "operations": "Vận hành khách sạn",
+    "staff-workspace": "Hỗ trợ & Thông báo",
     "personal": "Cá nhân"
   },
   "navRoutes": {
@@ -96,9 +98,18 @@
     "/admin/bookings": "Booking",
     "/admin/reviews": "Đánh giá",
     "/admin/outbox": "Outbox",
+    "/operations": "Tổng quan lễ tân",
+    "/operations/rooms": "Sơ đồ phòng",
+    "/operations/calendar": "Lịch đặt phòng",
+    "/operations/front-desk": "Khách đến & trả phòng",
+    "/operations/stays": "Khách đang lưu trú",
+    "/operations/housekeeping": "Nhiệm vụ buồng phòng",
+    "/operations/maintenance": "Bảo trì phòng",
+    "/operations/requests": "Yêu cầu lưu trú",
+    "/operations/analytics": "Thống kê sử dụng",
+    "/operations/logs": "Lịch sử vận hành",
     "/management": "Cổng Quản lý",
     "/operations/reception": "Quầy Lễ tân",
-    "/operations/housekeeping": "Buồng phòng",
     "/support": "Hỗ trợ khách",
     "/notifications": "Trung tâm thông báo",
     "/account": "Hồ sơ cá nhân",

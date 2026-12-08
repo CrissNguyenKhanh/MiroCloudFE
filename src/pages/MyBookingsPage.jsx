@@ -23,6 +23,7 @@ import ReviewFormModal from "../components/reviews/ReviewFormModal";
 import PaymentStatusBadge from "../components/payments/PaymentStatusBadge";
 import RoomVisual from "../components/rooms/RoomVisual";
 import { useToast } from "../contexts/ToastContext";
+import useDialogAccessibility from "../hooks/useDialogAccessibility";
 import { formatCurrency, formatDateVN } from "../utils/date";
 import { isReviewableBooking } from "../utils/review";
 
@@ -52,6 +53,13 @@ export default function MyBookingsPage() {
   const [reviewModal, setReviewModal] = useState(null);
   const [deleteReviewId, setDeleteReviewId] = useState(null);
   const [deletingReview, setDeletingReview] = useState(false);
+  const [stayRequestBooking, setStayRequestBooking] = useState(null);
+  const [stayRequestForm, setStayRequestForm] = useState({ category: "OTHER", title: "", notes: "" });
+  const [stayRequests, setStayRequests] = useState([]);
+  const [stayRequestBusy, setStayRequestBusy] = useState(false);
+  const stayRequestGenerationRef = useRef(0);
+  const closeStayRequest = () => { stayRequestGenerationRef.current += 1; setStayRequestBooking(null); setStayRequests([]); };
+  const stayRequestDialogRef = useDialogAccessibility({ open: Boolean(stayRequestBooking), onClose: closeStayRequest, closeDisabled: stayRequestBusy });
   const requestIdRef = useRef(0);
   const { showToast } = useToast();
 
@@ -110,6 +118,28 @@ export default function MyBookingsPage() {
     setCancelId(null);
     setReason("");
     setDeleteReviewId(null);
+  };
+
+  const openStayRequest = async (booking) => {
+    const generation = ++stayRequestGenerationRef.current;
+    setStayRequestBooking(booking);
+    setStayRequests([]);
+    setStayRequestForm({ category: "OTHER", title: "", notes: "" });
+    try { const result = await api.bookings.getStayRequests(booking.id); if (generation === stayRequestGenerationRef.current) setStayRequests(result); }
+    catch (requestError) { if (generation === stayRequestGenerationRef.current) showToast(getErrorMessage(requestError), "error"); }
+  };
+
+  const submitStayRequest = async (event) => {
+    event.preventDefault();
+    if (!stayRequestBooking || stayRequestBusy) return;
+    setStayRequestBusy(true);
+    try {
+      const created = await api.bookings.createStayRequest(stayRequestBooking.id, stayRequestForm);
+      setStayRequests((current) => [created, ...current]);
+      setStayRequestForm({ category: "OTHER", title: "", notes: "" });
+      showToast("Đã gửi yêu cầu đến bộ phận vận hành.");
+    } catch (requestError) { showToast(getErrorMessage(requestError), "error"); }
+    finally { setStayRequestBusy(false); }
   };
 
   const submitReview = async (values) => {
@@ -295,6 +325,12 @@ export default function MyBookingsPage() {
                           </span>
                           <StatusBadge status={booking.status} />
                           <PaymentStatusBadge status={booking.paymentStatus} />
+                          {booking.stayStatus === "CHECKED_IN" && (
+                            <span className="status-badge status-badge--confirmed">Đang lưu trú</span>
+                          )}
+                          {booking.stayStatus === "CHECKED_OUT" && (
+                            <span className="status-badge">Đã trả phòng</span>
+                          )}
                         </div>
                         <div>
                           <span className="eyebrow">
@@ -362,6 +398,11 @@ export default function MyBookingsPage() {
                           >
                             Xem chi tiết & thanh toán
                           </Link>
+                          {booking.stayStatus === "CHECKED_IN" && (
+                            <button type="button" className="text-link" onClick={() => openStayRequest(booking)}>
+                              Gửi yêu cầu lưu trú
+                            </button>
+                          )}
                           {booking.canCancel && booking.paymentStatus !== "succeeded" && (
                             <button
                               type="button"
@@ -447,6 +488,20 @@ export default function MyBookingsPage() {
           )}
         </div>
       </section>
+      {stayRequestBooking && (
+        <div className="operations-detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !stayRequestBusy) closeStayRequest(); }}>
+          <form ref={stayRequestDialogRef} tabIndex={-1} className="operations-detail" role="dialog" aria-modal="true" aria-labelledby="stay-request-title" onSubmit={submitStayRequest}>
+            <button className="operations-detail__close" type="button" disabled={stayRequestBusy} onClick={closeStayRequest} aria-label="Đóng yêu cầu">×</button>
+            <h2 id="stay-request-title">Yêu cầu trong kỳ lưu trú</h2>
+            <p>{stayRequestBooking.room?.name ?? stayRequestBooking.roomName ?? "Phòng lưu trú"}</p>
+            {stayRequests.length > 0 && <section aria-label="Yêu cầu đã gửi"><h3>Yêu cầu đã gửi</h3><ul>{stayRequests.map((request) => <li key={request.id}>{request.title} · {request.status}</li>)}</ul></section>}
+            <label>Danh mục<select value={stayRequestForm.category} onChange={(event) => setStayRequestForm((current) => ({ ...current, category: event.target.value }))}><option value="AMENITIES">Vật dụng</option><option value="CLEANING">Dọn phòng</option><option value="MAINTENANCE">Bảo trì</option><option value="LATE_CHECKOUT">Trả phòng muộn</option><option value="OTHER">Khác</option></select></label>
+            <label>Tiêu đề<input required minLength={2} maxLength={160} value={stayRequestForm.title} onChange={(event) => setStayRequestForm((current) => ({ ...current, title: event.target.value }))} /></label>
+            <label>Ghi chú<textarea maxLength={2000} value={stayRequestForm.notes} onChange={(event) => setStayRequestForm((current) => ({ ...current, notes: event.target.value }))} /></label>
+            <div className="operations-detail__actions"><button type="button" className="button button--outline" disabled={stayRequestBusy} onClick={closeStayRequest}>Đóng</button><button type="submit" className="button button--primary" disabled={stayRequestBusy}>{stayRequestBusy ? "Đang gửi…" : "Gửi yêu cầu"}</button></div>
+          </form>
+        </div>
+      )}
       {reviewModal && (
         <ReviewFormModal
           roomName={

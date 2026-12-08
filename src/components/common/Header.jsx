@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Bell,
+  Building2,
   CalendarCheck2,
   ChevronDown,
   Headset,
@@ -294,6 +295,11 @@ export default function Header() {
                     {portalTarget && (
                       <NavLink to={portalTarget.to} onClick={closeMenus}>
                         <ShieldCheck size={17} /> {portalTarget.label}
+                      </NavLink>
+                    )}
+                    {isAdmin && (
+                      <NavLink to="/operations" onClick={closeMenus}>
+                        <Building2 size={17} /> {t("portals.operations")}
                       </NavLink>
                     )}
                     <button type="button" onClick={handleLogout}>
