@@ -15,6 +15,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import { useOptionalAuth } from "./contexts/AuthContext";
 import CheckoutPage from "./pages/CheckoutPage";
 import BookingResultPage from "./pages/BookingResultPage";
+import BookingDetailPage from "./pages/BookingDetailPage";
 import MyBookingsPage from "./pages/MyBookingsPage";
 import MyReviewsPage from "./pages/MyReviewsPage";
 import NotificationsPage from "./pages/NotificationsPage";
@@ -152,6 +153,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MyBookingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="bookings/:bookingId"
+            element={
+              <ProtectedRoute>
+                <BookingDetailPage />
               </ProtectedRoute>
             }
           />

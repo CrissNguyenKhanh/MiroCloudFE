@@ -71,6 +71,7 @@ export default function BookingResultPage() {
         />
 
         <div className="result-card__actions">
+          <Link className="button button--outline" to={`/bookings/${booking.id}`}>Xem chi tiết đơn</Link>
           <Link className="button button--navy" to="/bookings">Xem đơn của tôi</Link>
           <Link className="button button--outline" to="/">Về trang chủ</Link>
         </div>

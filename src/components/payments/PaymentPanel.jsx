@@ -10,7 +10,7 @@ function isUncertain(error) {
   return error?.code === "TIMEOUT" || error?.code === "NETWORK_ERROR";
 }
 
-export default function PaymentPanel({ booking, onPaymentChange }) {
+export default function PaymentPanel({ booking, onPaymentChange, onPaymentRecord }) {
   const [payment, setPayment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
@@ -22,6 +22,7 @@ export default function PaymentPanel({ booking, onPaymentChange }) {
 
   const applyPayment = useCallback((nextPayment) => {
     setPayment(nextPayment);
+    onPaymentRecord?.(nextPayment);
     const paymentStatus = nextPayment?.status ?? "unpaid";
     if (paymentStatus === "failed") intentKeyRef.current = null;
     if (nextPayment) setUncertain(false);
@@ -29,7 +30,7 @@ export default function PaymentPanel({ booking, onPaymentChange }) {
       paymentStatus,
       canCancel: paymentStatus === "succeeded" ? false : booking.canCancel,
     });
-  }, [booking.canCancel, onPaymentChange]);
+  }, [booking.canCancel, onPaymentChange, onPaymentRecord]);
 
   const reconcile = useCallback(async ({ initial = false } = {}) => {
     const requestId = ++requestRef.current;
