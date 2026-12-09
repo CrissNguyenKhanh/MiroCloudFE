@@ -1,0 +1,9 @@
+.amenity-editor { display: grid; gap: .55rem; }
+.amenity-entry { display: flex; gap: .5rem; }
+.amenity-entry input { flex: 1; min-width: 0; }
+.amenity-tags, .amenity-suggestions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.amenity-tag, .amenity-suggestions button { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid #d8dfe2; border-radius: 999px; background: #f7f9f8; padding: .35rem .65rem; }
+.amenity-tag button { border: 0; background: transparent; cursor: pointer; font-size: 1.1rem; line-height: 1; }
+.amenity-suggestions { align-items: center; }
+.amenity-suggestions > small { flex-basis: 100%; color: #637178; }
+.amenity-suggestions button { cursor: pointer; }

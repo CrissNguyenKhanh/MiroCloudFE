@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getById: vi.fn(),
   unavailableDates: vi.fn(),
   alternatives: vi.fn(),
+  similar: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
@@ -14,6 +15,7 @@ vi.mock("../api", () => ({
       getById: mocks.getById,
       unavailableDates: mocks.unavailableDates,
       alternatives: mocks.alternatives,
+      similar: mocks.similar,
     },
   },
   isMockMode: false,
@@ -59,6 +61,7 @@ describe("RoomDetailPage availability calendar", () => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.getById.mockResolvedValue(room);
     mocks.alternatives.mockResolvedValue({ otherRooms: [] });
+    mocks.similar.mockResolvedValue({ data: [] });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -103,6 +106,14 @@ describe("RoomDetailPage availability calendar", () => {
     expect(screen.getByLabelText("Các ngày đã kín")).toHaveTextContent(
       "11/01/2030",
     );
+  });
+
+  it("loads similar rooms separately and preserves the selected stay in their links", async () => {
+    mocks.similar.mockResolvedValue({ data: [{ ...room, id: "room-2", roomNumber: "802", name: "Deluxe Garden" }] });
+    renderDetail();
+    const link = await screen.findByRole("link", { name: "Xem Deluxe Garden" });
+    expect(link).toHaveAttribute("href", "/rooms/room-2?checkIn=2030-01-10&checkOut=2030-01-12&guests=2");
+    expect(mocks.similar).toHaveBeenCalledWith("room-1", { checkIn: "2030-01-10", checkOut: "2030-01-12", limit: 4 });
   });
 
   it("keeps the page usable and offers a retry when the calendar request fails", async () => {

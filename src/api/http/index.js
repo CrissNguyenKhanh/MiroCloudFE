@@ -1,6 +1,7 @@
 import { createHttpClient } from "../client";
 import { apiConfig } from "../config";
 import { createBookingsHttpApi } from "./bookings";
+import { createAmenitiesHttpApi } from "./amenities";
 import { createContentHttpApi } from "./content";
 import { createIdentityHttpApi } from "./identity";
 import { createMediaHttpApi } from "./media";
@@ -29,6 +30,7 @@ export function createHttpApi(config = apiConfig) {
   return {
     identity: createIdentityHttpApi(identityRequest),
     rooms: createRoomsHttpApi(bookingRequest),
+    amenities: createAmenitiesHttpApi(bookingRequest),
     bookings: createBookingsHttpApi(bookingRequest),
     payments: createPaymentsHttpApi(bookingRequest),
     media: createMediaHttpApi(bookingRequest),

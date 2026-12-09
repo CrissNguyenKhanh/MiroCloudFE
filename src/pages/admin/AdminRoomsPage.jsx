@@ -8,10 +8,11 @@ import AdminMediaManager from '../../components/media/AdminMediaManager'
 import { useToast } from '../../contexts/ToastContext'
 import useDialogAccessibility from '../../hooks/useDialogAccessibility'
 import { formatCurrency } from '../../utils/date'
+import '../../styles/amenity-editor.css'
 
 const emptyForm = {
   name: '', roomNumber: '', type: 'deluxe', pricePerNight: 1500000, capacity: 2,
-  size: 32, floor: 1, bed: '1 giường King', view: 'Thành phố', description: '', amenitiesText: 'Wi-Fi tốc độ cao, Smart TV',
+  size: 32, floor: 1, bed: '1 giường King', view: 'Thành phố', description: '', amenities: ['Wi-Fi tốc độ cao', 'Smart TV'],
 }
 
 export default function AdminRoomsPage() {
@@ -26,6 +27,8 @@ export default function AdminRoomsPage() {
   const [formErrors, setFormErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [mediaRoom, setMediaRoom] = useState(null)
+  const [amenityDraft, setAmenityDraft] = useState('')
+  const [amenitySuggestions, setAmenitySuggestions] = useState([])
   const { showToast } = useToast()
   const roomFormRef = useDialogAccessibility({
     open: formOpen,
@@ -46,6 +49,7 @@ export default function AdminRoomsPage() {
   }, [])
 
   useEffect(() => { loadRooms() }, [loadRooms])
+  useEffect(() => { api.amenities?.list?.().then((result) => setAmenitySuggestions(result?.data ?? [])).catch(() => setAmenitySuggestions([])) }, [])
 
   const filtered = useMemo(() => rooms.filter((room) => {
     const matchesQuery = [room.name, room.roomNumber, room.type].join(' ').toLowerCase().includes(query.toLowerCase())
@@ -57,6 +61,7 @@ export default function AdminRoomsPage() {
     setEditingId(null)
     setForm(emptyForm)
     setFormErrors({})
+    setAmenityDraft('')
     setFormOpen(true)
   }
 
@@ -65,10 +70,11 @@ export default function AdminRoomsPage() {
     setForm({
       name: room.name ?? '', roomNumber: room.roomNumber ?? '', type: room.type ?? 'deluxe', pricePerNight: room.pricePerNight ?? '',
       capacity: room.capacity ?? '', size: room.size ?? '', floor: room.floor ?? '', bed: room.bed ?? '', view: room.view ?? '',
-      description: room.description ?? '', amenitiesText: (room.amenities ?? []).join(', '),
+      description: room.description ?? '', amenities: [...(room.amenities ?? [])],
       featured: Boolean(room.featured), active: room.isBookable !== false, palette: room.palette ?? [],
     })
     setFormErrors({})
+    setAmenityDraft('')
     setFormOpen(true)
   }
 
@@ -76,6 +82,17 @@ export default function AdminRoomsPage() {
     const { name, value, type } = event.target
     setForm((current) => ({ ...current, [name]: type === 'number' ? (value === '' ? '' : Number(value)) : value }))
     setFormErrors((current) => ({ ...current, [name]: undefined }))
+  }
+
+  const addAmenities = (raw = amenityDraft) => {
+    const tokens = String(raw).split(',').map((item) => item.trim().replace(/\s+/g, ' ')).filter(Boolean)
+    setForm((current) => {
+      const next = [...current.amenities]
+      for (const item of tokens) if (!next.some((existing) => existing.toLocaleLowerCase('vi') === item.toLocaleLowerCase('vi'))) next.push(item)
+      return { ...current, amenities: next }
+    })
+    setAmenityDraft('')
+    setFormErrors((current) => ({ ...current, amenities: undefined }))
   }
 
   const save = async (event) => {
@@ -91,8 +108,8 @@ export default function AdminRoomsPage() {
     if (form.bed.length > 100) nextErrors.bed = 'Loại giường tối đa 100 ký tự.'
     if (form.view.length > 100) nextErrors.view = 'Hướng nhìn tối đa 100 ký tự.'
     if (form.description.length > 2000) nextErrors.description = 'Mô tả tối đa 2.000 ký tự.'
-    const amenities = form.amenitiesText.split(',').map((item) => item.trim()).filter(Boolean)
-    if (amenities.length > 100 || amenities.some((item) => item.length > 100)) nextErrors.amenitiesText = 'Tối đa 100 tiện nghi, mỗi mục không quá 100 ký tự.'
+    const amenities = form.amenities.map((item) => item.trim().replace(/\s+/g, ' ')).filter(Boolean)
+    if (amenities.length > 100 || amenities.some((item) => item.length > 100)) nextErrors.amenities = 'Tối đa 100 tiện nghi, mỗi mục không quá 100 ký tự.'
     if (!form.name.trim()) nextErrors.name = 'Vui lòng nhập tên phòng.'
     if (form.name.trim().length < 2) nextErrors.name = 'Tên phòng tối thiểu 2 ký tự.'
     if (!form.roomNumber.trim()) nextErrors.roomNumber = 'Vui lòng nhập số phòng.'
@@ -211,7 +228,10 @@ export default function AdminRoomsPage() {
                 <label>Loại giường<input name="bed" maxLength={100} value={form.bed} onChange={update} /><FieldError>{formErrors.bed}</FieldError></label>
               </div>
               <label>Hướng nhìn<input name="view" maxLength={100} value={form.view} onChange={update} /><FieldError>{formErrors.view}</FieldError></label>
-              <label>Tiện nghi <span>(phân tách bằng dấu phẩy)</span><input name="amenitiesText" value={form.amenitiesText} onChange={update} /><FieldError>{formErrors.amenitiesText}</FieldError></label>
+              <div className="amenity-editor"><label htmlFor="amenity-entry">Tiện nghi</label><div className="amenity-entry"><input id="amenity-entry" value={amenityDraft} maxLength={100} onChange={(event) => setAmenityDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addAmenities() } }} placeholder="Nhập rồi nhấn Enter" /><button type="button" className="button button--ghost" onClick={() => addAmenities()} disabled={!amenityDraft.trim()}>Thêm</button></div>
+                {form.amenities.length > 0 && <div className="amenity-tags">{form.amenities.map((amenity, index) => <span className="amenity-tag" key={`${amenity}-${index}`}>{amenity}<button type="button" aria-label={`Xóa ${amenity}`} onClick={() => setForm((current) => ({ ...current, amenities: current.amenities.filter((_, itemIndex) => itemIndex !== index) }))}>×</button></span>)}</div>}
+                {amenitySuggestions.length > 0 && <div className="amenity-suggestions"><small>Gợi ý</small>{amenitySuggestions.filter((item) => !form.amenities.some((amenity) => amenity.toLocaleLowerCase('vi') === item.name.toLocaleLowerCase('vi'))).slice(0, 8).map((item) => <button type="button" key={item.name} onClick={() => addAmenities(item.name)}>{item.name} <small>{item.roomCount}</small></button>)}</div>}
+                <FieldError>{formErrors.amenities}</FieldError></div>
               <label>Mô tả<textarea rows="3" maxLength={2000} name="description" value={form.description} onChange={update} /><FieldError>{formErrors.description}</FieldError></label>
               <div className="admin-modal__actions"><button type="button" className="button button--ghost" onClick={() => setFormOpen(false)} disabled={saving}>Hủy</button><button className="button button--navy" type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu phòng'}</button></div>
             </form>

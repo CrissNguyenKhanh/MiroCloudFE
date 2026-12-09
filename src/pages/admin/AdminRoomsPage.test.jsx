@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   toggleBookable: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
+  amenitiesList: vi.fn(),
   showToast: vi.fn(),
 }))
 
@@ -22,6 +23,7 @@ vi.mock('../../api', () => ({
       create: mocks.create,
       update: mocks.update,
     },
+    amenities: { list: mocks.amenitiesList },
   },
 }))
 
@@ -49,6 +51,7 @@ describe('AdminRoomsPage inventory', () => {
     mocks.toggleBookable.mockReset()
     mocks.create.mockReset()
     mocks.update.mockReset()
+    mocks.amenitiesList.mockReset().mockResolvedValue({ data: [{ name: 'Wi-Fi', roomCount: 3 }] })
     mocks.showToast.mockReset()
   })
 
@@ -117,6 +120,21 @@ describe('AdminRoomsPage inventory', () => {
 
     expect(await screen.findByText('Sức chứa tối đa 1.000.')).toBeVisible()
     expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('adds amenity tags, ignores case-insensitive duplicates, and removes a tag', async () => {
+    mocks.adminList.mockResolvedValue({ data: [] })
+    mocks.create.mockResolvedValue({ id: 'room-new', name: 'New Room', roomNumber: '501' })
+    render(<AdminRoomsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: /Thêm phòng/ }))
+    await userEvent.type(screen.getByLabelText('Tên phòng'), 'New Room')
+    await userEvent.type(screen.getByLabelText('Số phòng'), '501')
+    const input = screen.getByLabelText('Tiện nghi')
+    await userEvent.type(input, ' WIFI, wifi')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Xóa Smart TV' }))
+    await userEvent.click(screen.getByRole('button', { name: /Lưu phòng/ }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ amenities: ['Wi-Fi tốc độ cao', 'WIFI'] })))
   })
 
   it('warns before deactivation when confirmed bookings remain', async () => {

@@ -4,15 +4,15 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import BookingDetailPage from './BookingDetailPage'
 
-const mocks = vi.hoisted(() => ({ getById: vi.fn(), getForBooking: vi.fn(), create: vi.fn(), showToast: vi.fn() }))
-vi.mock('../api', () => ({ api: { bookings: { getById: mocks.getById }, payments: { getForBooking: mocks.getForBooking, create: mocks.create } } }))
+const mocks = vi.hoisted(() => ({ getById: vi.fn(), getForBooking: vi.fn(), create: vi.fn(), cancelMine: vi.fn(), reschedule: vi.fn(), unavailableDates: vi.fn(), showToast: vi.fn() }))
+vi.mock('../api', () => ({ api: { bookings: { getById: mocks.getById, cancelMine: mocks.cancelMine, reschedule: mocks.reschedule }, rooms: { unavailableDates: mocks.unavailableDates }, payments: { getForBooking: mocks.getForBooking, create: mocks.create } } }))
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => ({ showToast: mocks.showToast }) }))
 
-const booking = { id: 'book-1', code: 'BK-001', checkInDate: '2028-06-10', checkOutDate: '2028-06-12', nights: 2, guests: 2, room: { name: 'Deluxe', roomNumber: '101' }, totalPrice: 2_000_000, status: 'confirmed', paymentStatus: 'unpaid', canCancel: true }
+const booking = { id: 'book-1', code: 'BK-001', checkInDate: '2028-06-10', checkOutDate: '2028-06-12', nights: 2, guests: 2, room: { id: 'room-1', name: 'Deluxe', roomNumber: '101' }, nightlyRate: 1_000_000, totalPrice: 2_000_000, status: 'confirmed', paymentStatus: 'unpaid', canCancel: true, canReschedule: true }
 function renderPage() { return render(<MemoryRouter initialEntries={['/bookings/book-1']}><Routes><Route path="/bookings/:bookingId" element={<BookingDetailPage />} /><Route path="/bookings" element={<h1>Đơn đặt phòng</h1>} /></Routes></MemoryRouter>) }
 
 describe('BookingDetailPage', () => {
-  beforeEach(() => { mocks.getById.mockReset().mockResolvedValue(booking); mocks.getForBooking.mockReset().mockResolvedValue(null); mocks.create.mockReset(); mocks.showToast.mockReset() })
+  beforeEach(() => { mocks.getById.mockReset().mockResolvedValue(booking); mocks.getForBooking.mockReset().mockResolvedValue(null); mocks.create.mockReset(); mocks.cancelMine.mockReset(); mocks.reschedule.mockReset(); mocks.unavailableDates.mockReset().mockResolvedValue({ unavailableDates: [] }); mocks.showToast.mockReset() })
 
   it('shows booking information, statuses, copies its code and links to list', async () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
@@ -67,5 +67,21 @@ describe('BookingDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /thử lại/i }))
     await waitFor(() => expect(mocks.getById).toHaveBeenCalledTimes(2))
     expect(await screen.findByText('BK-001')).toBeVisible()
+  })
+
+  it('reschedules the existing booking and updates its displayed date range', async () => {
+    mocks.reschedule.mockResolvedValue({ ...booking, checkInDate: '2028-06-11', checkOutDate: '2028-06-13' })
+    renderPage()
+    await screen.findByText('BK-001')
+    await userEvent.click(screen.getByRole('button', { name: 'Đổi lịch' }))
+    const checkIn = await screen.findByLabelText('Ngày nhận phòng')
+    await userEvent.clear(checkIn)
+    await userEvent.type(checkIn, '2028-06-11')
+    const checkOut = screen.getByLabelText('Ngày trả phòng')
+    await userEvent.clear(checkOut)
+    await userEvent.type(checkOut, '2028-06-13')
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
+    await waitFor(() => expect(mocks.reschedule).toHaveBeenCalledWith('book-1', { checkIn: '2028-06-11', checkOut: '2028-06-13' }))
+    expect(await screen.findByText(/11\/06\/2028.*13\/06\/2028/)).toBeVisible()
   })
 })

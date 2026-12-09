@@ -63,6 +63,7 @@ export default function RoomDetailPage() {
     to: "",
   });
   const [alternatives, setAlternatives] = useState([]);
+  const [similar, setSimilar] = useState({ status: "idle", rooms: [] });
   const [availabilityWarning, setAvailabilityWarning] = useState("");
   const [status, setStatus] = useState("loading");
   const [refreshing, setRefreshing] = useState(false);
@@ -150,6 +151,32 @@ export default function RoomDetailPage() {
       requestIdRef.current += 1;
     };
   }, [loadRoom]);
+
+  const similarRequestRef = useRef(0);
+  const loadSimilar = useCallback(async () => {
+    const requestId = ++similarRequestRef.current;
+    const validation = validateStay({ ...stay, maxGuests: 20 });
+    if (Object.keys(validation).length) {
+      setSimilar({ status: "empty", rooms: [] });
+      return;
+    }
+    setSimilar((current) => ({ ...current, status: "loading" }));
+    try {
+      const result = await api.rooms.similar(roomId, {
+        checkIn: stay.checkIn, checkOut: stay.checkOut, limit: 4,
+      });
+      if (requestId === similarRequestRef.current)
+        setSimilar({ status: "success", rooms: result?.data ?? [] });
+    } catch (similarError) {
+      if (requestId === similarRequestRef.current)
+        setSimilar({ status: "error", rooms: [], message: getErrorMessage(similarError) });
+    }
+  }, [roomId, stay.checkIn, stay.checkOut, stay.guests]);
+
+  useEffect(() => {
+    loadSimilar();
+    return () => { similarRequestRef.current += 1; };
+  }, [loadSimilar]);
 
   const calendarRequestRef = useRef(0);
   const loadCalendar = useCallback(async () => {
@@ -241,6 +268,8 @@ export default function RoomDetailPage() {
   const amenities = Array.isArray(room.amenities) ? room.amenities : [];
   const unavailableDates = availability.unavailableDates ?? [];
   const detailSearch = `?${checkoutQuery}`;
+  const alternativeIds = new Set(alternatives.map((candidate) => candidate.id));
+  const similarRooms = similar.rooms.filter((candidate) => candidate.id !== room.id && !alternativeIds.has(candidate.id)).slice(0, 4);
 
   return (
     <div className="page room-detail-page">
@@ -395,6 +424,13 @@ export default function RoomDetailPage() {
               </div>
             </div>
           )}
+
+          {similar.status === "loading" && <div className="content-block" aria-live="polite"><p>Đang tải các phòng tương tự…</p></div>}
+          {similar.status === "error" && <div className="content-block" role="status"><p>Chưa tải được phòng tương tự. <button className="text-link" type="button" onClick={loadSimilar}>Thử lại</button></p></div>}
+          {similar.status === "success" && similarRooms.length > 0 && <div className="content-block" aria-label="Phòng tương tự">
+            <span className="eyebrow">Có thể bạn cũng thích</span><h2>Phòng tương tự</h2>
+            <div className="room-grid room-grid--results">{similarRooms.map((candidate) => <RoomCard room={candidate} key={candidate.id} search={detailSearch} />)}</div>
+          </div>}
         </div>
 
         <aside className="booking-panel">

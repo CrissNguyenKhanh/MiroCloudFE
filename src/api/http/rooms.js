@@ -112,6 +112,13 @@ export function createRoomsHttpApi(request) {
       return normalizeAlternatives(response)
     },
 
+    async similar(id, filters = {}) {
+      const response = await request(`/api/v1/rooms/${encodeId(id)}/similar`, {
+        query: { ...stayQuery(filters), ...(filters.limit === undefined ? {} : { limit: filters.limit }) },
+      })
+      return mapRoomsCollection(response)
+    },
+
     async adminList() {
       return mapRoomsCollection(await request('/api/v1/admin/rooms'))
     },

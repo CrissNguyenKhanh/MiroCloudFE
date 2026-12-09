@@ -279,6 +279,7 @@ export function normalizeBooking(payload) {
     status,
     paymentStatus: paymentStatus ?? "unpaid",
     canReview: booleanOrOriginal(booking.canReview),
+    canReschedule: booleanOrOriginal(booking.canReschedule),
     reviewId: booking.reviewId ?? null,
     canCancel:
       paymentStatus === "succeeded"
