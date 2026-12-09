@@ -28,7 +28,9 @@ import {
 import RoomReviews from "../components/reviews/RoomReviews";
 import RoomMediaGallery from "../components/media/RoomMediaGallery";
 import RoomCard from "../components/rooms/RoomCard";
+import AvailabilityCalendar from "../components/rooms/AvailabilityCalendar";
 import {
+  addDays,
   formatCurrency,
   formatDateVN,
   getDefaultStayRange,
@@ -38,6 +40,7 @@ import {
 } from "../utils/date";
 
 const amenityIcons = [Wifi, Coffee, Bath, Sparkles];
+const CALENDAR_DAYS = 90;
 
 function readGuests(value) {
   if (value === null || value === "") return 2;
@@ -52,6 +55,12 @@ export default function RoomDetailPage() {
   const [availability, setAvailability] = useState({
     unavailableDates: [],
     bookedRanges: [],
+  });
+  const [calendar, setCalendar] = useState({
+    status: "loading",
+    dates: [],
+    from: "",
+    to: "",
   });
   const [alternatives, setAlternatives] = useState([]);
   const [availabilityWarning, setAvailabilityWarning] = useState("");
@@ -141,6 +150,34 @@ export default function RoomDetailPage() {
       requestIdRef.current += 1;
     };
   }, [loadRoom]);
+
+  const calendarRequestRef = useRef(0);
+  const loadCalendar = useCallback(async () => {
+    const requestId = ++calendarRequestRef.current;
+    const from = todayISO();
+    const to = addDays(from, CALENDAR_DAYS);
+    setCalendar({ status: "loading", dates: [], from, to });
+    try {
+      const result = await api.rooms.unavailableDates(roomId, { from, to });
+      if (requestId !== calendarRequestRef.current) return;
+      setCalendar({
+        status: "success",
+        dates: result?.unavailableDates ?? [],
+        from,
+        to,
+      });
+    } catch {
+      if (requestId !== calendarRequestRef.current) return;
+      setCalendar({ status: "error", dates: [], from, to });
+    }
+  }, [roomId]);
+
+  useEffect(() => {
+    loadCalendar();
+    return () => {
+      calendarRequestRef.current += 1;
+    };
+  }, [loadCalendar]);
 
   const checkoutQuery = useMemo(
     () =>
@@ -289,6 +326,16 @@ export default function RoomDetailPage() {
                 )}
               </div>
             )}
+            <AvailabilityCalendar
+              status={calendar.status}
+              unavailableDates={calendar.dates}
+              from={calendar.from}
+              to={calendar.to}
+              today={todayISO()}
+              checkIn={stay.checkIn}
+              checkOut={stay.checkOut}
+              onRetry={loadCalendar}
+            />
             {availabilityWarning && (
               <p className="inline-notice inline-notice--warning">
                 {availabilityWarning}
