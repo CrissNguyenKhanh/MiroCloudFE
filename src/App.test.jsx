@@ -44,8 +44,11 @@ describe('customer booking flow in mock mode', () => {
     await user.click(screen.getByRole('button', { name: /Dùng tài khoản khách/i }))
     await user.click(screen.getByRole('button', { name: /^Đăng nhập/i }))
 
-    expect(await screen.findByRole('heading', { name: /Xác nhận kỳ nghỉ/i })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: /Đặt kỳ nghỉ của bạn/i })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(await screen.findByRole('heading', { name: 'Thông tin khách' })).toBeVisible()
     await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
     await user.click(screen.getByRole('button', { name: /Xác nhận đặt phòng/i }))
 
     expect(await screen.findByRole('heading', { name: /Kỳ nghỉ của bạn đã sẵn sàng/i })).toBeVisible()
