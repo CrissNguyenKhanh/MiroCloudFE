@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import MyBookingsPage from "./MyBookingsPage";
@@ -54,10 +54,13 @@ function booking(overrides = {}) {
   };
 }
 
-function renderPage() {
+function LocationText() { const location = useLocation(); return <output aria-label="URL">{location.search}</output>; }
+
+function renderPage(initialEntry = "/bookings") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <MyBookingsPage />
+      <LocationText />
     </MemoryRouter>,
   );
 }
@@ -318,5 +321,53 @@ describe("MyBookingsPage reviews", () => {
     expect(
       screen.queryByRole("button", { name: "Viết đánh giá" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("MyBookingsPage filters, URL state, and status", () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    mocks.getReviewForBooking.mockRejectedValue(Object.assign(new Error("not found"), { code: "REVIEW_NOT_FOUND" }));
+  });
+
+  it("keeps filters and pagination in the URL and requests the backend filter contract", async () => {
+    mocks.mine.mockResolvedValue({ data: [booking()], meta: { total: 21 } });
+    renderPage();
+    await screen.findByText("BK-1001");
+    await userEvent.click(screen.getByRole("tab", { name: "Sắp tới" }));
+    await waitFor(() => expect(mocks.mine).toHaveBeenLastCalledWith({ status: "confirmed", when: "upcoming", page: 1, limit: 10 }));
+    expect(screen.getByLabelText("URL")).toHaveTextContent("filter=upcoming");
+    await userEvent.click(screen.getByRole("tab", { name: "Đã qua (mọi trạng thái)" }));
+    await waitFor(() => expect(mocks.mine).toHaveBeenLastCalledWith({ when: "past", page: 1, limit: 10 }));
+    await userEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(mocks.mine).toHaveBeenLastCalledWith({ when: "past", page: 2, limit: 10 }));
+    expect(screen.getByLabelText("URL")).toHaveTextContent("filter=past&page=2");
+    expect(screen.getByText("Trang 2 / 3")).toBeVisible();
+  });
+
+  it("normalizes invalid URL state and retries API errors", async () => {
+    mocks.mine.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ data: [], meta: { total: 0 } });
+    renderPage("/bookings?filter=nope&page=0");
+    expect(await screen.findByRole("alert")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /thử lại/i }));
+    expect(await screen.findByText("Bạn chưa có đơn đặt phòng")).toBeVisible();
+    expect(screen.getByLabelText("URL")).toHaveTextContent("");
+    expect(mocks.mine).toHaveBeenLastCalledWith({ page: 1, limit: 10 });
+  });
+
+  it("shows completed, checked-in, cancelled and payment statuses with a detail link", async () => {
+    mocks.mine.mockResolvedValue({ data: [
+      booking({ id: "past", code: "BK-PAST", checkOutDate: "2020-01-12", canCancel: false, paymentStatus: "succeeded" }),
+      booking({ id: "checked", code: "BK-CHECKED", stayStatus: "CHECKED_IN" }),
+      booking({ id: "cancelled", code: "BK-CANCELLED", status: "cancelled", canCancel: false, paymentStatus: "failed" }),
+    ], meta: { total: 3 } });
+    renderPage();
+    expect(await screen.findByText("BK-PAST")).toBeVisible();
+    expect(screen.getByText("Đã hoàn tất")).toBeVisible();
+    expect(screen.getByText("Đang lưu trú")).toBeVisible();
+    expect(screen.getAllByText("Đã hủy").length).toBeGreaterThan(1);
+    expect(screen.getByText("Đã thanh toán")).toBeVisible();
+    const pastCard = screen.getByText("BK-PAST").closest("article");
+    expect(within(pastCard).getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute("href", "/bookings/past");
   });
 });

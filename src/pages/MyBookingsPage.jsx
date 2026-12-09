@@ -8,7 +8,7 @@ import {
   Hotel,
   Search,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { getErrorMessage } from "../api/errors";
 import { getApiSession } from "../api/session";
@@ -24,7 +24,7 @@ import PaymentStatusBadge from "../components/payments/PaymentStatusBadge";
 import RoomVisual from "../components/rooms/RoomVisual";
 import { useToast } from "../contexts/ToastContext";
 import useDialogAccessibility from "../hooks/useDialogAccessibility";
-import { formatCurrency, formatDateVN } from "../utils/date";
+import { formatCurrency, formatDateVN, todayISO } from "../utils/date";
 import { isReviewableBooking } from "../utils/review";
 
 const PAGE_SIZE = 10;
@@ -35,16 +35,20 @@ const tabs = [
     label: "Sắp tới",
     filters: { status: "confirmed", when: "upcoming" },
   },
+  { value: "past", label: "Đã qua (mọi trạng thái)", filters: { when: "past" } },
   { value: "cancelled", label: "Đã hủy", filters: { status: "cancelled" } },
 ];
 
 export default function MyBookingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawFilter = searchParams.get("filter") ?? "all";
+  const activeTab = tabs.some((tab) => tab.value === rawFilter) ? rawFilter : "all";
+  const rawPage = Number(searchParams.get("page") ?? 1);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const [bookings, setBookings] = useState([]);
   const [meta, setMeta] = useState(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
-  const [page, setPage] = useState(1);
   const [cancelId, setCancelId] = useState(null);
   const [reason, setReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -62,6 +66,26 @@ export default function MyBookingsPage() {
   const stayRequestDialogRef = useDialogAccessibility({ open: Boolean(stayRequestBooking), onClose: closeStayRequest, closeDisabled: stayRequestBusy });
   const requestIdRef = useRef(0);
   const { showToast } = useToast();
+
+  useEffect(() => {
+    if (rawFilter !== activeTab || String(page) !== (searchParams.get("page") ?? "1")) {
+      const next = new URLSearchParams(searchParams);
+      if (activeTab === "all") next.delete("filter");
+      else next.set("filter", activeTab);
+      if (page === 1) next.delete("page");
+      else next.set("page", String(page));
+      setSearchParams(next, { replace: true });
+    }
+  }, [activeTab, page, rawFilter, searchParams, setSearchParams]);
+
+  const updateListUrl = (nextFilter = activeTab, nextPage = page) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextFilter === "all") next.delete("filter");
+    else next.set("filter", nextFilter);
+    if (nextPage === 1) next.delete("page");
+    else next.set("page", String(nextPage));
+    setSearchParams(next);
+  };
 
   const loadBookings = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -113,8 +137,7 @@ export default function MyBookingsPage() {
   }, [loadBookings]);
 
   const chooseTab = (value) => {
-    setActiveTab(value);
-    setPage(1);
+    updateListUrl(value, 1);
     setCancelId(null);
     setReason("");
     setDeleteReviewId(null);
@@ -219,6 +242,7 @@ export default function MyBookingsPage() {
 
   const total = Number(meta?.total);
   const hasKnownTotal = Number.isFinite(total) && total >= 0;
+  const totalPages = hasKnownTotal ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null;
   const hasPrevious = page > 1;
   const hasNext = hasKnownTotal
     ? page * PAGE_SIZE < total
@@ -275,7 +299,7 @@ export default function MyBookingsPage() {
                   <button
                     className="button button--navy"
                     type="button"
-                    onClick={() => setPage((current) => current - 1)}
+                    onClick={() => updateListUrl(activeTab, page - 1)}
                   >
                     Trang trước
                   </button>
@@ -291,7 +315,7 @@ export default function MyBookingsPage() {
             <>
               {hasKnownTotal && (
                 <p className="collection-scope">
-                  {total} đơn phù hợp · trang {page}
+                  {total} đơn phù hợp · Trang {page} / {totalPages}
                 </p>
               )}
               <div className="booking-list">
@@ -323,7 +347,7 @@ export default function MyBookingsPage() {
                           <span className="booking-card__code">
                             {booking.code}
                           </span>
-                          <StatusBadge status={booking.status} />
+                          <StatusBadge status={booking.status === "confirmed" && booking.stayStatus !== "CHECKED_IN" && booking.checkOutDate < todayISO() ? "completed" : booking.status} />
                           <PaymentStatusBadge status={booking.paymentStatus} />
                           {booking.stayStatus === "CHECKED_IN" && (
                             <span className="status-badge status-badge--confirmed">Đang lưu trú</span>
@@ -394,9 +418,9 @@ export default function MyBookingsPage() {
                         <div className="booking-card__actions">
                           <Link
                             className="text-link"
-                            to={`/booking/success/${booking.id}`}
+                            to={`/bookings/${booking.id}`}
                           >
-                            Xem chi tiết & thanh toán
+                            Xem chi tiết
                           </Link>
                           {booking.stayStatus === "CHECKED_IN" && (
                             <button type="button" className="text-link" onClick={() => openStayRequest(booking)}>
@@ -460,8 +484,7 @@ export default function MyBookingsPage() {
                   );
                 })}
               </div>
-              {(hasPrevious || hasNext) && (
-                <nav
+              <nav
                   className="pagination"
                   aria-label="Phân trang đơn đặt phòng"
                 >
@@ -469,21 +492,20 @@ export default function MyBookingsPage() {
                     className="button button--outline"
                     type="button"
                     disabled={!hasPrevious}
-                    onClick={() => setPage((current) => current - 1)}
+                    onClick={() => updateListUrl(activeTab, page - 1)}
                   >
                     <ChevronLeft size={17} /> Trang trước
                   </button>
-                  <span>Trang {page}</span>
+                  <span>Trang {page} / {totalPages ?? "—"}</span>
                   <button
                     className="button button--outline"
                     type="button"
                     disabled={!hasNext}
-                    onClick={() => setPage((current) => current + 1)}
+                    onClick={() => updateListUrl(activeTab, page + 1)}
                   >
                     Trang sau <ChevronRight size={17} />
                   </button>
                 </nav>
-              )}
             </>
           )}
         </div>
