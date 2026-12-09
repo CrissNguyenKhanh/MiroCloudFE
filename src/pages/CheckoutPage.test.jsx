@@ -42,6 +42,63 @@ describe('CheckoutPage wizard', () => {
     expect(mocks.create).not.toHaveBeenCalled()
   })
 
+  it('keeps stay fields mounted while checking availability after a date change', async () => {
+    let resolveRefresh
+    mocks.getById.mockReset().mockResolvedValueOnce(room).mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve }))
+    renderCheckout()
+    const checkIn = await screen.findByLabelText('Ngày nhận phòng')
+    fireEvent.change(checkIn, { target: { value: '2028-06-11' } })
+    expect(screen.getByLabelText('Ngày nhận phòng')).toBe(checkIn)
+    expect(screen.getByText('Đang kiểm tra phòng trống…')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeDisabled()
+    resolveRefresh(room)
+  })
+
+  it('sends invalid direct step links back to stay details and requires policy again after changes', async () => {
+    const user = userEvent.setup()
+    renderCheckout('?checkIn=2028-06-12&checkOut=2028-06-11&guests=2&step=3')
+    await screen.findByLabelText('Ngày nhận phòng')
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Các bước đặt phòng' }).querySelector('[aria-current="step"]')).toHaveTextContent('Ngày và khách'))
+
+    fireEvent.change(screen.getByLabelText('Ngày nhận phòng'), { target: { value: '2028-06-10' } })
+    fireEvent.change(screen.getByLabelText('Ngày trả phòng'), { target: { value: '2028-06-12' } })
+    await waitFor(() => expect(mocks.getById).toHaveBeenLastCalledWith('room-1', { checkIn: '2028-06-10', checkOut: '2028-06-12' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await screen.findByRole('heading', { name: 'Thông tin khách' })
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Quay lại' }))
+    fireEvent.change(screen.getByLabelText('Ngày trả phòng'), { target: { value: '2028-06-13' } })
+    await waitFor(() => expect(mocks.getById).toHaveBeenLastCalledWith('room-1', { checkIn: '2028-06-10', checkOut: '2028-06-13' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(await screen.findByRole('heading', { name: 'Thông tin khách' })).toBeVisible()
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+  })
+
+  it('returns unavailable direct submits to step one without creating a booking', async () => {
+    mocks.getById.mockResolvedValue({ ...room, stay: { available: false } })
+    renderCheckout('?checkIn=2028-06-10&checkOut=2028-06-12&guests=2&step=3')
+    await screen.findByLabelText('Ngày nhận phòng')
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Các bước đặt phòng' }).querySelector('[aria-current="step"]')).toHaveTextContent('Ngày và khách'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Phòng không còn trống')
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('returns a direct step-three visit without policy acceptance to step two', async () => {
+    renderCheckout('?checkIn=2028-06-10&checkOut=2028-06-12&guests=2&step=3')
+    await screen.findByRole('heading', { name: 'Thông tin khách' })
+    expect(screen.getByRole('list', { name: 'Các bước đặt phòng' }).querySelector('[aria-current="step"]')).toHaveTextContent('Xác nhận giá')
+    expect(screen.getByText(/Vui lòng xác nhận thông tin/)).toBeVisible()
+  })
+
+  it('formats the final stay dates and shows only the sidebar price summary', async () => {
+    renderCheckout('?checkIn=2028-06-10&checkOut=2028-06-12&guests=2&step=3')
+    await screen.findByRole('heading', { name: 'Xác nhận đặt phòng' })
+    const confirmation = screen.getByRole('heading', { name: 'Xác nhận đặt phòng' }).closest('section')
+    expect(confirmation).toHaveTextContent(/10\/06\/2028 — 12\/06\/2028/)
+    expect(confirmation).not.toHaveTextContent('2028-06-10')
+    expect(document.querySelectorAll('.price-summary')).toHaveLength(1)
+  })
+
   it('requires policy confirmation and submits once with a stable idempotency key', async () => {
     mocks.create.mockResolvedValue({ id: 'booking-1' })
     const user = userEvent.setup()

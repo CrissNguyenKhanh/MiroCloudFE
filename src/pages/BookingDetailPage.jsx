@@ -53,7 +53,7 @@ export default function BookingDetailPage() {
   const method = payment?.method ?? payment?.paymentMethod ?? payment?.provider
 
   return (
-    <main className="page page--soft booking-detail-page">
+    <div className="page page--soft booking-detail-page">
       <div className="container">
         <Link className="text-link" to="/bookings">← Đơn đặt phòng</Link>
         <section className="result-card booking-detail-card">
@@ -81,6 +81,6 @@ export default function BookingDetailPage() {
           <section className="booking-invoice" aria-label="Hóa đơn">{invoiceUrl ? <a className="button button--outline" href={invoiceUrl} target="_blank" rel="noreferrer">Xem hóa đơn</a> : <p>Thông tin hóa đơn sẽ hiển thị khi được cung cấp.</p>}</section>
         </section>
       </div>
-    </main>
+    </div>
   )
 }

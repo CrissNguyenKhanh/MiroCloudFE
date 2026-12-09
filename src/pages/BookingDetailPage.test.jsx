@@ -18,6 +18,7 @@ describe('BookingDetailPage', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } })
     renderPage()
     expect(await screen.findByText('BK-001')).toBeVisible()
+    expect(document.querySelector('main')).toBeNull()
     expect(screen.getByText('Đã xác nhận')).toBeVisible()
     expect(screen.getAllByText('Chưa thanh toán').length).toBeGreaterThan(1)
     await userEvent.click(screen.getByRole('button', { name: 'Sao chép mã đặt phòng' }))

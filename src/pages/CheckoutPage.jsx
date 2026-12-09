@@ -8,7 +8,7 @@ import { ErrorState, FieldError, LoadingState } from '../components/common/State
 import RoomVisual from '../components/rooms/RoomVisual'
 import { useAuth } from '../contexts/AuthContext'
 import { bookingSubmissionState, createIdempotencyIntent } from '../utils/booking'
-import { getDefaultStayRange, validateStay } from '../utils/date'
+import { formatDateVN, getDefaultStayRange, validateStay } from '../utils/date'
 import '../styles/checkout-wizard.css'
 
 function readGuests(value) {
@@ -42,6 +42,7 @@ export default function CheckoutPage() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [specialRequests, setSpecialRequests] = useState('')
   const [acceptPolicy, setAcceptPolicy] = useState(false)
+  const previousStayRef = useRef(`${stay.checkIn}|${stay.checkOut}|${stay.guests}`)
   const intentRef = useRef(null)
   const inFlightRef = useRef(false)
   const submittedRef = useRef(false)
@@ -79,6 +80,14 @@ export default function CheckoutPage() {
     return () => { loadRequestRef.current += 1 }
   }, [loadRoom])
 
+  const stayFingerprint = `${stay.checkIn}|${stay.checkOut}|${stay.guests}`
+  useEffect(() => {
+    if (previousStayRef.current === stayFingerprint) return
+    previousStayRef.current = stayFingerprint
+    setAcceptPolicy(false)
+    setFieldErrors({})
+  }, [stayFingerprint])
+
   const updateQuery = (changes, { replace = true } = {}) => {
     const next = new URLSearchParams(searchParams)
     Object.entries(changes).forEach(([key, value]) => next.set(key, String(value)))
@@ -88,6 +97,23 @@ export default function CheckoutPage() {
   const stayErrors = room ? validateStay({ ...stay, maxGuests: Math.min(Number(room.capacity) || 20, 20) }) : {}
   const unavailable = room?.stay?.available === false || room?.isBookable === false
   const query = new URLSearchParams({ checkIn: stay.checkIn, checkOut: stay.checkOut, guests: String(stay.guests) }).toString()
+
+  useEffect(() => {
+    if (status !== 'success' || step === 1) return
+    if (Object.keys(stayErrors).length || unavailable) {
+      setFieldErrors({ ...stayErrors, ...(unavailable ? { availability: 'Phòng không còn trống trong khoảng ngày đã chọn.' } : {}) })
+      const next = new URLSearchParams(searchParams)
+      next.set('step', '1')
+      setSearchParams(next, { replace: true })
+      return
+    }
+    if (step === 3 && !acceptPolicy) {
+      const next = new URLSearchParams(searchParams)
+      next.set('step', '2')
+      setSearchParams(next, { replace: true })
+      setFieldErrors({ policy: 'Vui lòng xác nhận thông tin và chính sách hủy trước khi đặt phòng.' })
+    }
+  }, [status, step, stayFingerprint, unavailable, acceptPolicy, paramsKey])
 
   const continueFromStay = () => {
     setFieldErrors(stayErrors)
@@ -109,7 +135,17 @@ export default function CheckoutPage() {
 
   const submit = async (event) => {
     event.preventDefault()
-    if (inFlightRef.current || submittedRef.current || !acceptPolicy) return
+    if (inFlightRef.current || submittedRef.current) return
+    const nextErrors = room ? validateStay({ ...stay, maxGuests: Math.min(Number(room.capacity) || 20, 20) }) : { checkIn: 'Vui lòng kiểm tra lại ngày lưu trú.' }
+    if (unavailable) nextErrors.availability = 'Phòng không còn trống trong khoảng ngày đã chọn.'
+    if (!acceptPolicy) nextErrors.policy = 'Bạn cần xác nhận thông tin và chính sách hủy.'
+    setFieldErrors(nextErrors)
+    if (Object.keys(nextErrors).length) {
+      const next = new URLSearchParams(searchParams)
+      next.set('step', unavailable || Object.keys(nextErrors).some((key) => key !== 'policy') ? '1' : '2')
+      setSearchParams(next, { replace: true })
+      return
+    }
     inFlightRef.current = true
     setRequestStatus('submitting')
     setError('')
@@ -126,7 +162,7 @@ export default function CheckoutPage() {
     }
   }
 
-  if (status === 'loading') return <div className="page-state-wrap"><LoadingState label="Đang chuẩn bị thông tin đặt phòng…" /></div>
+  if (status === 'loading' && !room) return <div className="page-state-wrap"><LoadingState label="Đang chuẩn bị thông tin đặt phòng…" /></div>
   if (status === 'error' && !room) return <div className="page-state-wrap"><ErrorState message={error} onRetry={loadRoom} /></div>
 
   const hasSubmissionError = ['error', 'unavailable', 'key-reused', 'uncertain'].includes(requestStatus)
@@ -148,6 +184,7 @@ export default function CheckoutPage() {
 
           {step === 1 && <section className="checkout-section" aria-labelledby="checkout-stay-title">
             <h2 id="checkout-stay-title">Ngày và khách</h2>
+            {status === 'loading' && <p className="inline-notice" role="status">Đang kiểm tra phòng trống…</p>}
             <label>Ngày nhận phòng<input aria-label="Ngày nhận phòng" type="date" value={stay.checkIn} onChange={(event) => updateQuery({ checkIn: event.target.value })} /></label>
             <FieldError>{fieldErrors.checkIn}</FieldError>
             <label>Ngày trả phòng<input aria-label="Ngày trả phòng" type="date" value={stay.checkOut} onChange={(event) => updateQuery({ checkOut: event.target.value })} /></label>
@@ -170,7 +207,7 @@ export default function CheckoutPage() {
           </>}
 
           {step === 3 && <>
-            <section className="checkout-section"><h2>Xác nhận đặt phòng</h2><p>{user?.fullName || 'Khách hàng'} · {user?.email || ''}</p><p>{stay.checkIn} — {stay.checkOut} · {stay.guests} khách</p><PriceSummary room={room} checkIn={stay.checkIn} checkOut={stay.checkOut} /></section>
+            <section className="checkout-section"><h2>Xác nhận đặt phòng</h2><p>{user?.fullName || 'Khách hàng'} · {user?.email || ''}</p><p>{formatDateVN(stay.checkIn)} — {formatDateVN(stay.checkOut)} · {stay.guests} khách</p></section>
             {hasSubmissionError && <div className={`booking-error${requestStatus === 'unavailable' ? ' booking-error--conflict' : ''}`} role="alert"><AlertTriangle /><div><strong>{errorTitle}</strong><p>{error}</p>{requestStatus === 'unavailable' && <Link className="text-link" to={`/rooms?${query}`}>Tìm phòng khác</Link>}{requestStatus === 'key-reused' && <p className="booking-error__note">Hãy quay lại phòng và tạo ý định đặt phòng mới.</p>}{requestStatus === 'uncertain' && <p className="booking-error__note">Hãy kiểm tra <Link className="text-link" to="/bookings">đơn của tôi</Link>; khi thử lại, hệ thống giữ nguyên khóa chống trùng.</p>}{requestStatus === 'error' && <p className="booking-error__note">Bạn có thể thử lại cùng yêu cầu; hệ thống giữ nguyên khóa chống trùng.</p>}</div></div>}
             <div className="checkout-actions"><button className="button button--outline" type="button" onClick={() => updateQuery({ step: 2 })} disabled={requestStatus === 'submitting'}>Quay lại</button><button className="button button--copper" type="button" onClick={submit} disabled={requestStatus === 'submitting' || !acceptPolicy}>{requestStatus === 'submitting' ? 'Đang xác nhận…' : 'Xác nhận đặt phòng'}</button></div>
             <p className="secure-note"><ShieldCheck size={16} /> Thanh toán được thực hiện an toàn ở bước kết quả.</p>
