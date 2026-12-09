@@ -81,6 +81,14 @@ function requireAdmin() {
   return user;
 }
 
+function requireRoomManager() {
+  const user = requireUser();
+  if (user.role !== "admin" && user.role !== "manager") {
+    throw apiError("Bạn không có quyền quản lý phòng.", 403, "FORBIDDEN");
+  }
+  return user;
+}
+
 function findRoom(state, roomId) {
   const room = state.rooms.find(({ id }) => id === roomId);
   if (!room) throw apiError("Không tìm thấy phòng.", 404, "ROOM_NOT_FOUND");
@@ -1638,7 +1646,7 @@ export function createMockApi() {
       },
 
       async adminList(filters = {}) {
-        requireAdmin();
+        requireRoomManager();
         const state = readMockState();
         return collection(
           filterRooms(state, filters, { admin: true }).sort((a, b) =>
@@ -1648,7 +1656,7 @@ export function createMockApi() {
       },
 
       async create(payload = {}) {
-        requireAdmin();
+        requireRoomManager();
         const normalized = validateRoomPayload(payload);
         let createdRoom;
 
@@ -1687,7 +1695,7 @@ export function createMockApi() {
       },
 
       async update(roomId, payload = {}) {
-        requireAdmin();
+        requireRoomManager();
         const normalized = validateRoomPayload(payload, { partial: true });
         let updatedRoom;
 
@@ -1731,7 +1739,7 @@ export function createMockApi() {
       },
 
       async toggleBookable(roomId, requestedValue) {
-        requireAdmin();
+        requireRoomManager();
         let updatedRoom;
         const explicitValue =
           typeof requestedValue === "object" && requestedValue !== null
@@ -1748,6 +1756,22 @@ export function createMockApi() {
           return state;
         });
         return clone(updatedRoom);
+      },
+
+      async futureBookings(roomId) {
+        requireRoomManager();
+        const state = readMockState();
+        const today = todayISO();
+        return state.bookings
+          .filter((booking) => booking.roomId === roomId
+            && booking.status === "confirmed"
+            && booking.checkOutDate >= today)
+          .map((booking) => ({
+            id: booking.id,
+            bookingCode: booking.bookingCode,
+            checkInDate: booking.checkInDate,
+            checkOutDate: booking.checkOutDate,
+          }));
       },
     },
 
@@ -1768,7 +1792,7 @@ export function createMockApi() {
       },
 
       async adminList(roomId) {
-        requireAdmin();
+        requireRoomManager();
         const state = readMockState();
         findRoom(state, roomId);
         return collection(
@@ -1782,7 +1806,7 @@ export function createMockApi() {
       },
 
       async upload(roomId, { file, altText = "" } = {}) {
-        requireAdmin();
+        requireRoomManager();
         if (!file) throw apiError("Cần chọn tệp ảnh hoặc video.", 400, "FILE_REQUIRED");
         const mediaType = MOCK_MEDIA_TYPES.get(file.type);
         if (!mediaType)
@@ -1833,7 +1857,7 @@ export function createMockApi() {
       },
 
       async replaceFile(roomId, mediaId, { file, altText } = {}) {
-        requireAdmin();
+        requireRoomManager();
         if (!file) throw apiError("Cần chọn tệp ảnh hoặc video.", 400, "FILE_REQUIRED");
         const mediaType = MOCK_MEDIA_TYPES.get(file.type);
         if (!mediaType)
@@ -1879,7 +1903,7 @@ export function createMockApi() {
       },
 
       async update(roomId, mediaId, patch = {}) {
-        requireAdmin();
+        requireRoomManager();
         if (patch.altText !== undefined && String(patch.altText).trim().length > 200)
           throw apiError("Alt text tối đa 200 ký tự.", 400, "VALIDATION_ERROR");
         if (
@@ -1922,7 +1946,7 @@ export function createMockApi() {
       },
 
       async remove(roomId, mediaId) {
-        requireAdmin();
+        requireRoomManager();
         let removed;
         updateMockState((state) => {
           findRoom(state, roomId);

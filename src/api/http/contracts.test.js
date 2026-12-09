@@ -211,6 +211,25 @@ describe("verified backend HTTP contracts", () => {
     ]);
   });
 
+  it("loads confirmed future room bookings for the deactivation warning", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [
+      { id: "booking-1", booking_code: "CS-101", check_in_date: "2028-03-02", check_out_date: "2028-03-04" },
+    ] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await createApi().rooms.futureBookings("room-1");
+
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe(
+      "/api/v1/admin/rooms/room-1/future-bookings",
+    );
+    expect(result).toEqual([{
+      id: "booking-1",
+      bookingCode: "CS-101",
+      checkInDate: "2028-03-02",
+      checkOutDate: "2028-03-04",
+    }]);
+  });
+
   it("maps admin booking filters to the backend snake_case query contract", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({

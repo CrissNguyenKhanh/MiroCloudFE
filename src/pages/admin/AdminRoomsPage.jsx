@@ -19,6 +19,7 @@ export default function AdminRoomsPage() {
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
   const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(emptyForm)
@@ -46,7 +47,11 @@ export default function AdminRoomsPage() {
 
   useEffect(() => { loadRooms() }, [loadRooms])
 
-  const filtered = useMemo(() => rooms.filter((room) => [room.name, room.roomNumber, room.type].join(' ').toLowerCase().includes(query.toLowerCase())), [query, rooms])
+  const filtered = useMemo(() => rooms.filter((room) => {
+    const matchesQuery = [room.name, room.roomNumber, room.type].join(' ').toLowerCase().includes(query.toLowerCase())
+    const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? room.isBookable : !room.isBookable)
+    return matchesQuery && matchesStatus
+  }), [query, rooms, statusFilter])
 
   const openCreate = () => {
     setEditingId(null)
@@ -76,9 +81,21 @@ export default function AdminRoomsPage() {
   const save = async (event) => {
     event.preventDefault()
     const nextErrors = {}
+    if (form.name.trim().length > 100) nextErrors.name = 'Tên phòng tối đa 100 ký tự.'
+    if (form.roomNumber.trim().length > 20) nextErrors.roomNumber = 'Số phòng tối đa 20 ký tự.'
+    if (form.type.trim().length > 50) nextErrors.type = 'Hạng phòng tối đa 50 ký tự.'
+    if (!Number.isInteger(form.pricePerNight) || form.pricePerNight < 0 || form.pricePerNight > 1_000_000_000) nextErrors.pricePerNight = 'Giá phải là số nguyên không quá 1.000.000.000.'
+    if (form.capacity > 1000) nextErrors.capacity = 'Sức chứa tối đa 1.000.'
+    if (form.size !== '' && (!Number.isInteger(form.size) || form.size < 1 || form.size > 10000)) nextErrors.size = 'Diện tích phải từ 1 đến 10.000 m².'
+    if (form.floor !== '' && (!Number.isInteger(form.floor) || form.floor < 0 || form.floor > 200)) nextErrors.floor = 'Tầng phải từ 0 đến 200.'
+    if (form.bed.length > 100) nextErrors.bed = 'Loại giường tối đa 100 ký tự.'
+    if (form.view.length > 100) nextErrors.view = 'Hướng nhìn tối đa 100 ký tự.'
+    if (form.description.length > 2000) nextErrors.description = 'Mô tả tối đa 2.000 ký tự.'
+    const amenities = form.amenitiesText.split(',').map((item) => item.trim()).filter(Boolean)
+    if (amenities.length > 100 || amenities.some((item) => item.length > 100)) nextErrors.amenitiesText = 'Tối đa 100 tiện nghi, mỗi mục không quá 100 ký tự.'
     if (!form.name.trim()) nextErrors.name = 'Vui lòng nhập tên phòng.'
+    if (form.name.trim().length < 2) nextErrors.name = 'Tên phòng tối thiểu 2 ký tự.'
     if (!form.roomNumber.trim()) nextErrors.roomNumber = 'Vui lòng nhập số phòng.'
-    if (form.pricePerNight <= 0) nextErrors.pricePerNight = 'Giá phải lớn hơn 0.'
     if (!Number.isInteger(form.capacity) || form.capacity < 1) nextErrors.capacity = 'Sức chứa không hợp lệ.'
     setFormErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
@@ -98,7 +115,7 @@ export default function AdminRoomsPage() {
       featured: Boolean(form.featured),
       active: form.active !== false,
       palette: form.palette ?? [],
-      amenities: form.amenitiesText.split(',').map((item) => item.trim()).filter(Boolean),
+      amenities,
     }
     try {
       if (editingId) {
@@ -121,6 +138,14 @@ export default function AdminRoomsPage() {
 
   const toggle = async (room) => {
     try {
+      if (room.isBookable) {
+        const futureBookings = await api.rooms.futureBookings(room.id)
+        if (futureBookings.length > 0) {
+          const details = futureBookings.slice(0, 5).map((booking) => `${booking.bookingCode}: ${booking.checkInDate} – ${booking.checkOutDate}`).join('\n')
+          const remaining = futureBookings.length > 5 ? `\n… và ${futureBookings.length - 5} booking khác.` : ''
+          if (!window.confirm(`Phòng có ${futureBookings.length} booking đã xác nhận còn hiệu lực:\n${details}${remaining}\n\nNgừng nhận booking mới; các booking này không bị hủy. Tiếp tục?`)) return
+        }
+      }
       const updated = await api.rooms.toggleBookable(room.id, !room.isBookable)
       setRooms((current) => current.map((item) => item.id === room.id ? updated : item))
       showToast(updated.isBookable
@@ -140,6 +165,7 @@ export default function AdminRoomsPage() {
 
       <div className="admin-toolbar">
         <label className="search-input"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tên hoặc số phòng…" aria-label="Tìm phòng" /></label>
+        <label>Lọc trạng thái<select aria-label="Room status filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Tất cả</option><option value="active">Đang nhận đặt</option><option value="inactive">Tạm ngừng</option></select></label>
         <span>{filtered.length} / {rooms.length} phòng</span>
       </div>
 
@@ -175,18 +201,18 @@ export default function AdminRoomsPage() {
             <div className="admin-modal__header"><div><span className="eyebrow">{editingId ? 'Chỉnh sửa' : 'Phòng mới'}</span><h2 id="room-form-title">{editingId ? 'Cập nhật phòng' : 'Thêm phòng'}</h2></div><button className="icon-button" type="button" onClick={() => setFormOpen(false)} aria-label="Đóng" disabled={saving}><X /></button></div>
             <form className="stack-form" onSubmit={save} noValidate>
               <div className="form-grid form-grid--two">
-                <label>Tên phòng<input name="name" value={form.name} onChange={update} /><FieldError>{formErrors.name}</FieldError></label>
-                <label>Số phòng<input name="roomNumber" value={form.roomNumber} onChange={update} /><FieldError>{formErrors.roomNumber}</FieldError></label>
-                <label>Hạng phòng<select name="type" value={form.type} onChange={update}>{ROOM_TYPES.map((type) => <option value={type.value} key={type.value}>{type.label}</option>)}</select></label>
-                <label>Giá mỗi đêm<input type="number" min="1" step="50000" name="pricePerNight" value={form.pricePerNight} onChange={update} /><FieldError>{formErrors.pricePerNight}</FieldError></label>
+                <label>Tên phòng<input name="name" maxLength={100} value={form.name} onChange={update} /><FieldError>{formErrors.name}</FieldError></label>
+                <label>Số phòng<input name="roomNumber" maxLength={20} value={form.roomNumber} onChange={update} /><FieldError>{formErrors.roomNumber}</FieldError></label>
+                <label>Hạng phòng<select name="type" value={form.type} onChange={update}>{ROOM_TYPES.map((type) => <option value={type.value} key={type.value}>{type.label}</option>)}</select><FieldError>{formErrors.type}</FieldError></label>
+                <label>Giá mỗi đêm<input type="number" min="0" max="1000000000" step="1" name="pricePerNight" value={form.pricePerNight} onChange={update} /><FieldError>{formErrors.pricePerNight}</FieldError></label>
                 <label>Sức chứa<input type="number" min="1" max="1000" name="capacity" value={form.capacity} onChange={update} /><FieldError>{formErrors.capacity}</FieldError></label>
-                <label>Diện tích (m²)<input type="number" min="1" name="size" value={form.size} onChange={update} /></label>
-                <label>Tầng<input type="number" min="1" name="floor" value={form.floor} onChange={update} /></label>
-                <label>Loại giường<input name="bed" value={form.bed} onChange={update} /></label>
+                <label>Diện tích (m²)<input type="number" min="1" max="10000" name="size" value={form.size} onChange={update} /><FieldError>{formErrors.size}</FieldError></label>
+                <label>Tầng<input type="number" min="0" max="200" name="floor" value={form.floor} onChange={update} /><FieldError>{formErrors.floor}</FieldError></label>
+                <label>Loại giường<input name="bed" maxLength={100} value={form.bed} onChange={update} /><FieldError>{formErrors.bed}</FieldError></label>
               </div>
-              <label>Hướng nhìn<input name="view" value={form.view} onChange={update} /></label>
-              <label>Tiện nghi <span>(phân tách bằng dấu phẩy)</span><input name="amenitiesText" value={form.amenitiesText} onChange={update} /></label>
-              <label>Mô tả<textarea rows="3" name="description" value={form.description} onChange={update} /></label>
+              <label>Hướng nhìn<input name="view" maxLength={100} value={form.view} onChange={update} /><FieldError>{formErrors.view}</FieldError></label>
+              <label>Tiện nghi <span>(phân tách bằng dấu phẩy)</span><input name="amenitiesText" value={form.amenitiesText} onChange={update} /><FieldError>{formErrors.amenitiesText}</FieldError></label>
+              <label>Mô tả<textarea rows="3" maxLength={2000} name="description" value={form.description} onChange={update} /><FieldError>{formErrors.description}</FieldError></label>
               <div className="admin-modal__actions"><button type="button" className="button button--ghost" onClick={() => setFormOpen(false)} disabled={saving}>Hủy</button><button className="button button--navy" type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu phòng'}</button></div>
             </form>
           </section>

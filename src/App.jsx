@@ -296,6 +296,17 @@ export default function App() {
         </Route>
 
         <Route
+          path="admin/rooms"
+          element={
+            <RoleRoute allowedRoles={[ROLES.MANAGER, ROLES.ADMIN]}>
+              <AdminLayout />
+            </RoleRoute>
+          }
+        >
+          <Route index element={<AdminRoomsPage />} />
+        </Route>
+
+        <Route
           path="admin"
           element={
             <AdminRoute>
@@ -304,7 +315,6 @@ export default function App() {
           }
         >
           <Route index element={<AdminDashboardPage />} />
-          <Route path="rooms" element={<AdminRoomsPage />} />
           <Route path="bookings" element={<AdminBookingsPage />} />
           <Route path="reviews" element={<AdminReviewsPage />} />
           <Route path="notifications" element={<AdminNotificationsPage />} />

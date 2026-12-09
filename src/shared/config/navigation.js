@@ -110,7 +110,7 @@ export const DASHBOARD_NAV_GROUPS = [
         to: "/admin/rooms",
         label: "Phòng",
         icon: BedDouble,
-        roles: [ROLES.ADMIN],
+        roles: [ROLES.MANAGER, ROLES.ADMIN],
       },
       {
         to: "/admin/bookings",
