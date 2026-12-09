@@ -1,3 +1,4 @@
+import commerceI18n from "../../i18n";
 import { apiConfig } from "../config";
 import { ApiError } from "../errors";
 import { normalizeRole } from "../../shared/auth/rbac";
@@ -22,27 +23,27 @@ function isPlainObject(value) {
 
 function snakeToCamel(key) {
   return key.replace(/_([a-z0-9])/g, (_match, character) =>
-    character.toUpperCase(),
+  character.toUpperCase()
   );
 }
 
 function camelToSnake(key) {
-  return key
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .toLowerCase();
+  return key.
+  replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").
+  replace(/([a-z0-9])([A-Z])/g, "$1_$2").
+  toLowerCase();
 }
 
 function mapKeys(value, keyMapper) {
   if (Array.isArray(value))
-    return value.map((item) => mapKeys(item, keyMapper));
+  return value.map((item) => mapKeys(item, keyMapper));
   if (!isPlainObject(value)) return value;
 
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
-      keyMapper(key),
-      mapKeys(item, keyMapper),
-    ]),
+    keyMapper(key),
+    mapKeys(item, keyMapper)]
+    )
   );
 }
 
@@ -102,9 +103,9 @@ export function asCollection(payload, keys = []) {
     }
   }
 
-  throw new ApiError("Máy chủ trả về danh sách không đúng định dạng.", {
+  throw new ApiError(commerceI18n.t("commerce:m1654cead7a"), {
     code: "INVALID_RESPONSE",
-    details: payload,
+    details: payload
   });
 }
 
@@ -124,7 +125,7 @@ export function normalizeUser(payload) {
     authProvider: user.authProvider ?? "LOCAL",
     role: hasRole ? normalizedRole : user.role,
     status:
-      typeof user.status === "string" ? user.status.toLowerCase() : user.status,
+    typeof user.status === "string" ? user.status.toLowerCase() : user.status
   };
 }
 
@@ -134,7 +135,7 @@ export function normalizeAuditLog(payload) {
   return {
     ...log,
     actorRole: log.actorRole ? normalizeRole(String(log.actorRole)) : null,
-    metadata: isPlainObject(log.metadata) ? log.metadata : {},
+    metadata: isPlainObject(log.metadata) ? log.metadata : {}
   };
 }
 
@@ -143,7 +144,7 @@ export function normalizeAdminSetting(payload) {
   if (!isPlainObject(setting)) return setting ?? null;
   return {
     ...setting,
-    isPublic: Boolean(setting.isPublic),
+    isPublic: Boolean(setting.isPublic)
   };
 }
 
@@ -166,28 +167,28 @@ export function normalizeDashboardStats(payload) {
       totalStaff: Number(raw.summary?.totalStaff) || 0,
       totalAdmins: Number(raw.summary?.totalAdmins) || 0,
       activeUsers: Number(raw.summary?.activeUsers) || 0,
-      lockedUsers: Number(raw.summary?.lockedUsers) || 0,
+      lockedUsers: Number(raw.summary?.lockedUsers) || 0
     },
     roleBreakdown,
-    registrationsByDay: Array.isArray(raw.registrationsByDay)
-      ? raw.registrationsByDay.map((entry) => ({
-          date: entry.date,
-          count: Number(entry.count) || 0,
-        }))
-      : [],
-    recentUsers: Array.isArray(raw.recentUsers)
-      ? raw.recentUsers.map(normalizeUser)
-      : [],
-    recentAuditLogs: Array.isArray(raw.recentAuditLogs)
-      ? raw.recentAuditLogs.map(normalizeAuditLog)
-      : [],
+    registrationsByDay: Array.isArray(raw.registrationsByDay) ?
+    raw.registrationsByDay.map((entry) => ({
+      date: entry.date,
+      count: Number(entry.count) || 0
+    })) :
+    [],
+    recentUsers: Array.isArray(raw.recentUsers) ?
+    raw.recentUsers.map(normalizeUser) :
+    [],
+    recentAuditLogs: Array.isArray(raw.recentAuditLogs) ?
+    raw.recentAuditLogs.map(normalizeAuditLog) :
+    [],
     notifications: {
       unreadCount:
-        typeof raw.notifications?.unreadCount === "number"
-          ? raw.notifications.unreadCount
-          : null,
-      available: Boolean(raw.notifications?.available),
-    },
+      typeof raw.notifications?.unreadCount === "number" ?
+      raw.notifications.unreadCount :
+      null,
+      available: Boolean(raw.notifications?.available)
+    }
   };
 }
 
@@ -195,14 +196,14 @@ export function normalizeRoom(payload) {
   const room = unwrapEntity(payload, ["room"]);
   if (!isPlainObject(room)) return room ?? null;
 
-  const stay = isPlainObject(room.stay)
-    ? {
-        ...room.stay,
-        nights: numberOrOriginal(room.stay.nights),
-        totalPrice: numberOrOriginal(room.stay.totalPrice),
-        available: booleanOrOriginal(room.stay.available),
-      }
-    : room.stay;
+  const stay = isPlainObject(room.stay) ?
+  {
+    ...room.stay,
+    nights: numberOrOriginal(room.stay.nights),
+    totalPrice: numberOrOriginal(room.stay.totalPrice),
+    available: booleanOrOriginal(room.stay.available)
+  } :
+  room.stay;
 
   return {
     ...room,
@@ -221,9 +222,9 @@ export function normalizeRoom(payload) {
     totalPrice: numberOrOriginal(room.totalPrice),
     stay,
     type:
-      typeof (room.type ?? room.roomType) === "string"
-        ? (room.type ?? room.roomType).toLowerCase()
-        : (room.type ?? room.roomType),
+    typeof (room.type ?? room.roomType) === "string" ?
+    (room.type ?? room.roomType).toLowerCase() :
+    room.type ?? room.roomType
   };
 }
 
@@ -232,25 +233,25 @@ export function normalizeBooking(payload) {
   if (!isPlainObject(booking)) return booking ?? null;
 
   const status =
-    typeof booking.status === "string"
-      ? booking.status.toLowerCase()
-      : booking.status;
+  typeof booking.status === "string" ?
+  booking.status.toLowerCase() :
+  booking.status;
   const checkInDate = booking.checkInDate ?? booking.checkIn;
   const checkOutDate = booking.checkOutDate ?? booking.checkOut;
   const paymentStatus =
-    typeof booking.paymentStatus === "string"
-      ? booking.paymentStatus.toLowerCase()
-      : booking.paymentStatus;
-  const room = booking.room
-    ? normalizeRoom(booking.room)
-    : booking.roomId || booking.roomName || booking.roomNumber
-      ? normalizeRoom({
-          id: booking.roomId,
-          name: booking.roomName,
-          roomNumber: booking.roomNumber,
-          roomType: booking.roomType,
-        })
-      : booking.room;
+  typeof booking.paymentStatus === "string" ?
+  booking.paymentStatus.toLowerCase() :
+  booking.paymentStatus;
+  const room = booking.room ?
+  normalizeRoom(booking.room) :
+  booking.roomId || booking.roomName || booking.roomNumber ?
+  normalizeRoom({
+    id: booking.roomId,
+    name: booking.roomName,
+    roomNumber: booking.roomNumber,
+    roomType: booking.roomType
+  }) :
+  booking.room;
 
   return {
     ...booking,
@@ -263,32 +264,33 @@ export function normalizeBooking(payload) {
     roomType: booking.roomType ?? room?.type,
     guests: numberOrOriginal(booking.guests ?? booking.guestCount),
     nights: numberOrOriginal(
-      booking.nights ??
-        (checkInDate && checkOutDate
-          ? calculateNights(checkInDate, checkOutDate)
-          : undefined),
+      booking.nights ?? (
+      checkInDate && checkOutDate ?
+      calculateNights(checkInDate, checkOutDate) :
+      undefined)
     ),
     nightlyRate: numberOrOriginal(booking.nightlyRate ?? booking.pricePerNight),
     totalPrice: numberOrOriginal(
-      booking.totalPrice ?? booking.totalAmount ?? booking.total,
+      booking.totalPrice ?? booking.totalAmount ?? booking.total
     ),
     cancellationReason:
-      booking.cancellationReason ?? booking.cancelReason ?? null,
+    booking.cancellationReason ?? booking.cancelReason ?? null,
     room,
     user: booking.user ? normalizeUser(booking.user) : booking.user,
     status,
     paymentStatus: paymentStatus ?? "unpaid",
     canReview: booleanOrOriginal(booking.canReview),
+    canReschedule: booleanOrOriginal(booking.canReschedule),
     reviewId: booking.reviewId ?? null,
     canCancel:
-      paymentStatus === "succeeded"
-        ? false
-        : canCustomerCancel({
-            ...booking,
-            canCancel: booleanOrOriginal(booking.canCancel),
-            checkInDate,
-            status,
-          }),
+    paymentStatus === "succeeded" ?
+    false :
+    canCustomerCancel({
+      ...booking,
+      canCancel: booleanOrOriginal(booking.canCancel),
+      checkInDate,
+      status
+    })
   };
 }
 
@@ -300,13 +302,13 @@ export function normalizePayment(payload) {
     ...payment,
     amount: numberOrOriginal(payment.amount),
     status:
-      typeof payment.status === "string"
-        ? payment.status.toLowerCase()
-        : payment.status,
+    typeof payment.status === "string" ?
+    payment.status.toLowerCase() :
+    payment.status,
     provider:
-      typeof payment.provider === "string"
-        ? payment.provider.toUpperCase()
-        : payment.provider,
+    typeof payment.provider === "string" ?
+    payment.provider.toUpperCase() :
+    payment.provider
   };
 }
 
@@ -317,16 +319,16 @@ export function normalizeMedia(payload) {
   return {
     ...media,
     mediaType:
-      typeof media.mediaType === "string"
-        ? media.mediaType.toLowerCase()
-        : media.mediaType,
+    typeof media.mediaType === "string" ?
+    media.mediaType.toLowerCase() :
+    media.mediaType,
     bytes: numberOrOriginal(media.bytes),
     width: numberOrOriginal(media.width),
     height: numberOrOriginal(media.height),
     durationSeconds: numberOrOriginal(media.durationSeconds),
     sortOrder: numberOrOriginal(media.sortOrder),
     isCover: booleanOrOriginal(media.isCover),
-    altText: media.altText ?? "",
+    altText: media.altText ?? ""
   };
 }
 
@@ -339,25 +341,25 @@ export function normalizeReview(payload) {
     rating: numberOrOriginal(review.rating),
     title: review.title ?? "",
     comment: review.comment ?? "",
-    reviewerName: review.reviewerName ?? "Khách lưu trú",
+    reviewerName: review.reviewerName ?? commerceI18n.t("commerce:m65d5c690da"),
     status:
-      typeof review.status === "string"
-        ? review.status.toLowerCase()
-        : review.status,
+    typeof review.status === "string" ?
+    review.status.toLowerCase() :
+    review.status
   };
 }
 
 export function normalizeReviewSummary(payload) {
   const summary = fromApi(payload);
-  const distribution = isPlainObject(summary?.distribution)
-    ? summary.distribution
-    : {};
+  const distribution = isPlainObject(summary?.distribution) ?
+  summary.distribution :
+  {};
   return {
     averageRating: Number(summary?.averageRating) || 0,
     reviewCount: Number(summary?.reviewCount) || 0,
     distribution: Object.fromEntries(
-      [1, 2, 3, 4, 5].map((star) => [star, Number(distribution[star]) || 0]),
-    ),
+      [1, 2, 3, 4, 5].map((star) => [star, Number(distribution[star]) || 0])
+    )
   };
 }
 
@@ -371,50 +373,50 @@ export function normalizeNotification(payload) {
     ...notification,
     payload: notificationPayload,
     title:
-      notification.title ??
-      (isPlainObject(notificationPayload)
-        ? notificationPayload.title
-        : undefined) ??
-      "Thông báo từ CloudStay",
+    notification.title ?? (
+    isPlainObject(notificationPayload) ?
+    notificationPayload.title :
+    undefined) ?? commerceI18n.t("commerce:m93f436981c"),
+
     message:
-      notification.message ??
-      (isPlainObject(notificationPayload)
-        ? (notificationPayload.message ?? notificationPayload.body)
-        : notificationPayload) ??
-      "",
+    notification.message ?? (
+    isPlainObject(notificationPayload) ?
+    notificationPayload.message ?? notificationPayload.body :
+    notificationPayload) ??
+    "",
     createdAt: notification.createdAt ?? notification.sentAt,
     read: notification.read ?? Boolean(notification.readAt),
     type:
-      typeof notification.type === "string"
-        ? notification.type.toLowerCase()
-        : notification.type,
+    typeof notification.type === "string" ?
+    notification.type.toLowerCase() :
+    notification.type
   };
 }
 
 export function normalizeAuth(payload) {
   const mapped = fromApi(payload);
   const auth =
-    mapped?.auth ?? mapped?.authentication ?? mapped?.session ?? mapped;
+  mapped?.auth ?? mapped?.authentication ?? mapped?.session ?? mapped;
   const accessToken =
-    auth?.accessToken ??
-    auth?.token ??
-    auth?.jwt ??
-    auth?.access?.token ??
-    mapped?.tokens?.accessToken ??
-    mapped?.accessToken ??
-    null;
+  auth?.accessToken ??
+  auth?.token ??
+  auth?.jwt ??
+  auth?.access?.token ??
+  mapped?.tokens?.accessToken ??
+  mapped?.accessToken ??
+  null;
 
   const userPayload =
-    mapped?.user ??
-    auth?.user ??
-    mapped?.account ??
-    (mapped?.id && (mapped?.email || mapped?.fullName || mapped?.role)
-      ? mapped
-      : null);
+  mapped?.user ??
+  auth?.user ??
+  mapped?.account ?? (
+  mapped?.id && (mapped?.email || mapped?.fullName || mapped?.role) ?
+  mapped :
+  null);
 
   return {
     accessToken,
-    user: normalizeUser(userPayload),
+    user: normalizeUser(userPayload)
   };
 }
 

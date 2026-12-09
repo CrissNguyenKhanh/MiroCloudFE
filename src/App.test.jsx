@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
 import { resetMockDemo } from './api'
+import { setApiSession } from './api/session'
+import { DEMO_ACCOUNTS } from './data/mockData'
 import { AuthProvider } from './contexts/AuthContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { addDays, todayISO } from './utils/date'
@@ -23,6 +25,8 @@ function renderApp(initialEntry) {
 describe('customer booking flow in mock mode', () => {
   beforeEach(() => {
     resetMockDemo()
+    localStorage.removeItem('cloudstay.mock-session.v1')
+    setApiSession({})
   })
 
   it('searches, signs in, books a room and sees the new booking', async () => {
@@ -44,8 +48,11 @@ describe('customer booking flow in mock mode', () => {
     await user.click(screen.getByRole('button', { name: /Dùng tài khoản khách/i }))
     await user.click(screen.getByRole('button', { name: /^Đăng nhập/i }))
 
-    expect(await screen.findByRole('heading', { name: /Xác nhận kỳ nghỉ/i })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: /Đặt kỳ nghỉ của bạn/i })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(await screen.findByRole('heading', { name: 'Thông tin khách' })).toBeVisible()
     await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }))
     await user.click(screen.getByRole('button', { name: /Xác nhận đặt phòng/i }))
 
     expect(await screen.findByRole('heading', { name: /Kỳ nghỉ của bạn đã sẵn sàng/i })).toBeVisible()
@@ -80,5 +87,18 @@ describe('customer booking flow in mock mode', () => {
 
     expect(await screen.findByRole('heading', { name: 'Thông báo' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Thông báo' })).toHaveAttribute('href', '/admin/notifications')
+  })
+
+  it('allows a manager to manage rooms while keeping platform administration restricted', async () => {
+    const manager = DEMO_ACCOUNTS.find(({ user }) => user.role === 'manager').user
+    localStorage.setItem('cloudstay.mock-session.v1', JSON.stringify(manager))
+    setApiSession({ user: manager })
+    const roomsView = renderApp('/admin/rooms')
+
+    expect(await screen.findByRole('combobox', { name: 'Room status filter' })).toBeVisible()
+    roomsView.unmount()
+
+    renderApp('/admin/users')
+    expect(await screen.findByRole('heading', { name: /Bạn chưa có quyền vào đây/i })).toBeVisible()
   })
 })

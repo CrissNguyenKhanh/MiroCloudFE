@@ -81,6 +81,14 @@ function requireAdmin() {
   return user;
 }
 
+function requireRoomManager() {
+  const user = requireUser();
+  if (user.role !== "admin" && user.role !== "manager") {
+    throw apiError("Bạn không có quyền quản lý phòng.", 403, "FORBIDDEN");
+  }
+  return user;
+}
+
 function findRoom(state, roomId) {
   const room = state.rooms.find(({ id }) => id === roomId);
   if (!room) throw apiError("Không tìm thấy phòng.", 404, "ROOM_NOT_FOUND");
@@ -149,6 +157,13 @@ function canCancelBooking(state, booking, { asAdmin = false } = {}) {
   );
 }
 
+function canRescheduleBooking(state, booking) {
+  const stay = state.stays?.find((item) => item.bookingId === booking.id && item.status === 'CHECKED_IN');
+  const currentlyStaying = Boolean(stay) || (booking.status === 'confirmed'
+    && booking.checkInDate <= todayISO() && booking.checkOutDate > todayISO());
+  return booking.status === 'confirmed' && !currentlyStaying && canCustomerCancel(booking);
+}
+
 // Mirrors backend ReviewService.reviewState: attached to booking detail only.
 function reviewStateFor(state, booking) {
   const review = state.reviews.find(
@@ -185,6 +200,7 @@ function presentBooking(
       asAdmin: allowAdminCancellation,
     }),
     ...(includeReviewState ? reviewStateFor(state, booking) : {}),
+    canReschedule: canRescheduleBooking(state, booking),
   });
 }
 
@@ -489,6 +505,54 @@ async function cancelMockBooking(
     includeUser: admin,
     allowAdminCancellation: admin,
   });
+}
+
+async function rescheduleMockBooking(bookingId, { checkInDate, checkOutDate } = {}) {
+  const user = requireUser();
+  let updatedBooking;
+  updateMockState((state) => {
+    const booking = findBooking(state, bookingId);
+    if (booking.userId !== user.id) {
+      throw apiError('Không tìm thấy lịch đặt.', 404, 'BOOKING_NOT_FOUND');
+    }
+    if (booking.status !== 'confirmed') {
+      throw apiError('Đơn đặt phòng không thể đổi lịch ở trạng thái hiện tại.', 409, 'BOOKING_NOT_RESCHEDULABLE');
+    }
+    if (state.stays?.some((stay) => stay.bookingId === bookingId && ['CHECKED_IN', 'CHECKED_OUT'].includes(stay.status))) {
+      throw apiError('Không thể đổi lịch khi kỳ lưu trú đã bắt đầu hoặc kết thúc.', 409, 'STAY_ALREADY_ACTIVE');
+    }
+    if (booking.checkInDate === checkInDate && booking.checkOutDate === checkOutDate) {
+      updatedBooking = booking;
+      return state;
+    }
+    if (!canCustomerCancel(booking)) {
+      throw apiError('Đã quá hạn đổi lịch: cần đổi trước 14:00 ngày trước khi nhận phòng.', 409, 'RESCHEDULE_WINDOW_PASSED');
+    }
+    const room = state.rooms.find((item) => item.id === booking.roomId && item.isBookable);
+    if (!room) throw apiError('Không tìm thấy phòng đang hoạt động.', 404, 'ROOM_NOT_FOUND');
+    const errors = validateStay({ checkIn: checkInDate, checkOut: checkOutDate, guests: booking.guests, maxGuests: room.capacity });
+    if (Object.keys(errors).length) throw apiError('Thông tin ngày đổi lịch chưa hợp lệ.', 400, 'VALIDATION_ERROR', errors);
+    const paymentStatus = paymentStatusFor(state, bookingId);
+    if (paymentStatus === 'pending') throw apiError('Thanh toán đang được xử lý, vui lòng thử lại sau.', 409, 'PAYMENT_IN_PROGRESS');
+    const nights = calculateNights(checkInDate, checkOutDate);
+    if (paymentStatus === 'succeeded' && nights !== Number(booking.nights)) {
+      throw apiError('Số đêm mới làm thay đổi tổng tiền; cần điều chỉnh thanh toán trước khi đổi lịch.', 409, 'RESCHEDULE_REQUIRES_PAYMENT_ADJUSTMENT');
+    }
+    if (hasBookingConflict(state, booking.roomId, checkInDate, checkOutDate, bookingId)
+      || hasMaintenanceConflict(state, booking.roomId, checkInDate, checkOutDate)) {
+      throw apiError('Phòng đã được đặt trong khoảng thời gian này.', 409, 'ROOM_UNAVAILABLE');
+    }
+    Object.assign(booking, {
+      checkInDate,
+      checkOutDate,
+      nights,
+      totalPrice: nights * Number(booking.nightlyRate),
+      updatedAt: new Date().toISOString(),
+    });
+    updatedBooking = booking;
+    return state;
+  });
+  return presentBooking(readMockState(), updatedBooking, { includeReviewState: true });
 }
 
 function validateReviewPayload(payload = {}, { partial = false } = {}) {
@@ -1530,6 +1594,30 @@ export function createMockApi() {
       },
     },
 
+    amenities: {
+      async list() {
+        const grouped = new Map()
+        for (const room of readMockState().rooms.filter((item) => item.isBookable)) {
+          const seen = new Set()
+          for (const raw of room.amenities ?? []) {
+            const name = String(raw).trim().replace(/\s+/g, ' ')
+            const key = name.toLocaleLowerCase('vi')
+            if (!name || seen.has(key)) continue
+            seen.add(key)
+            const item = grouped.get(key) ?? { name, roomCount: 0, spellings: new Map() }
+            item.roomCount += 1
+            item.spellings.set(name, (item.spellings.get(name) ?? 0) + 1)
+            grouped.set(key, item)
+          }
+        }
+        const data = [...grouped.values()].map(({ name, roomCount, spellings }) => ({
+          name: [...spellings.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? name,
+          roomCount,
+        })).sort((a, b) => b.roomCount - a.roomCount || a.name.localeCompare(b.name))
+        return { data }
+      },
+    },
+
     rooms: {
       async list() {
         const rooms = readMockState().rooms.filter((room) => room.isBookable);
@@ -1637,8 +1725,22 @@ export function createMockApi() {
         };
       },
 
+      async similar(roomId, filters = {}) {
+        const state = readMockState()
+        const source = findRoom(state, roomId)
+        const { checkIn, checkOut } = validateDatePair(filters)
+        const limit = Math.min(8, Math.max(1, Number(filters.limit) || 4))
+        return state.rooms.filter((room) => room.id !== source.id && room.isBookable &&
+          (!checkIn || (!hasBookingConflict(state, room.id, checkIn, checkOut) && !hasMaintenanceConflict(state, room.id, checkIn, checkOut))))
+          .sort((left, right) => Number(right.roomType === source.roomType) - Number(left.roomType === source.roomType) ||
+            Math.abs(left.pricePerNight - source.pricePerNight) - Math.abs(right.pricePerNight - source.pricePerNight) ||
+            Math.abs(left.capacity - source.capacity) - Math.abs(right.capacity - source.capacity) ||
+            String(left.roomNumber).localeCompare(String(right.roomNumber)))
+          .slice(0, limit).map((room) => clone(room))
+      },
+
       async adminList(filters = {}) {
-        requireAdmin();
+        requireRoomManager();
         const state = readMockState();
         return collection(
           filterRooms(state, filters, { admin: true }).sort((a, b) =>
@@ -1648,7 +1750,7 @@ export function createMockApi() {
       },
 
       async create(payload = {}) {
-        requireAdmin();
+        requireRoomManager();
         const normalized = validateRoomPayload(payload);
         let createdRoom;
 
@@ -1687,7 +1789,7 @@ export function createMockApi() {
       },
 
       async update(roomId, payload = {}) {
-        requireAdmin();
+        requireRoomManager();
         const normalized = validateRoomPayload(payload, { partial: true });
         let updatedRoom;
 
@@ -1731,7 +1833,7 @@ export function createMockApi() {
       },
 
       async toggleBookable(roomId, requestedValue) {
-        requireAdmin();
+        requireRoomManager();
         let updatedRoom;
         const explicitValue =
           typeof requestedValue === "object" && requestedValue !== null
@@ -1748,6 +1850,22 @@ export function createMockApi() {
           return state;
         });
         return clone(updatedRoom);
+      },
+
+      async futureBookings(roomId) {
+        requireRoomManager();
+        const state = readMockState();
+        const today = todayISO();
+        return state.bookings
+          .filter((booking) => booking.roomId === roomId
+            && booking.status === "confirmed"
+            && booking.checkOutDate >= today)
+          .map((booking) => ({
+            id: booking.id,
+            bookingCode: booking.bookingCode,
+            checkInDate: booking.checkInDate,
+            checkOutDate: booking.checkOutDate,
+          }));
       },
     },
 
@@ -1768,7 +1886,7 @@ export function createMockApi() {
       },
 
       async adminList(roomId) {
-        requireAdmin();
+        requireRoomManager();
         const state = readMockState();
         findRoom(state, roomId);
         return collection(
@@ -1782,7 +1900,7 @@ export function createMockApi() {
       },
 
       async upload(roomId, { file, altText = "" } = {}) {
-        requireAdmin();
+        requireRoomManager();
         if (!file) throw apiError("Cần chọn tệp ảnh hoặc video.", 400, "FILE_REQUIRED");
         const mediaType = MOCK_MEDIA_TYPES.get(file.type);
         if (!mediaType)
@@ -1833,7 +1951,7 @@ export function createMockApi() {
       },
 
       async replaceFile(roomId, mediaId, { file, altText } = {}) {
-        requireAdmin();
+        requireRoomManager();
         if (!file) throw apiError("Cần chọn tệp ảnh hoặc video.", 400, "FILE_REQUIRED");
         const mediaType = MOCK_MEDIA_TYPES.get(file.type);
         if (!mediaType)
@@ -1879,7 +1997,7 @@ export function createMockApi() {
       },
 
       async update(roomId, mediaId, patch = {}) {
-        requireAdmin();
+        requireRoomManager();
         if (patch.altText !== undefined && String(patch.altText).trim().length > 200)
           throw apiError("Alt text tối đa 200 ký tự.", 400, "VALIDATION_ERROR");
         if (
@@ -1922,7 +2040,7 @@ export function createMockApi() {
       },
 
       async remove(roomId, mediaId) {
-        requireAdmin();
+        requireRoomManager();
         let removed;
         updateMockState((state) => {
           findRoom(state, roomId);
@@ -2072,6 +2190,10 @@ export function createMockApi() {
           allowAdminCancellation: user.role === "admin",
           includeReviewState: true,
         });
+      },
+
+      reschedule(bookingId, dates) {
+        return rescheduleMockBooking(bookingId, dates);
       },
 
       async createStayRequest(bookingId, payload = {}) {

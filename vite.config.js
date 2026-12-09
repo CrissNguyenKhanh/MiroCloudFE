@@ -12,5 +12,8 @@ export default defineConfig(({ mode }) => ({
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
     css: true,
+    // Keep the UI suite responsive on machines where many jsdom workers
+    // contend for CPU and cause otherwise healthy interaction tests to time out.
+    maxWorkers: 2,
   },
 }))

@@ -317,6 +317,9 @@ export function canRoleAccessPath(role, path) {
   if (!normalized || !isSafeInternalReturnUrl(path)) return false
   const pathname = path.trim().split('?')[0].split('#')[0]
 
+  if (pathname === '/admin/rooms' || pathname.startsWith('/admin/rooms/')) {
+    return hasAnyRole(normalized, [ROLES.MANAGER, ROLES.ADMIN])
+  }
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return normalized === ROLES.ADMIN
   }

@@ -1,13 +1,15 @@
-export default function RoomVisual({ room, className = '', label }) {
-  const palette = room?.palette ?? ['#9bb8b3', '#eadbc2', '#244f5d']
-  const gradientId = `sky-${String(room?.id ?? 'room').replace(/[^a-z0-9]/gi, '')}`
+import { useTranslation as useCommerceTranslation } from "react-i18next";
+import commerceI18n from "../../i18n";export default function RoomVisual({ room, className = '', label }) {
+  useCommerceTranslation("commerce");
+  const palette = room?.palette ?? ['#9bb8b3', '#eadbc2', '#244f5d'];
+  const gradientId = `sky-${String(room?.id ?? 'room').replace(/[^a-z0-9]/gi, '')}`;
   return (
     <div
       className={`room-visual ${className}`}
       role="img"
-      aria-label={label ?? `Minh họa phòng ${room?.name ?? 'CloudStay'}`}
-      style={{ '--room-accent': palette[0], '--room-light': palette[1], '--room-dark': palette[2] }}
-    >
+      aria-label={label ?? commerceI18n.t("commerce:m5b1d7b3640", { value0: room?.name ?? 'CloudStay' })}
+      style={{ '--room-accent': palette[0], '--room-light': palette[1], '--room-dark': palette[2] }}>
+
       <svg viewBox="0 0 800 520" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
@@ -40,6 +42,6 @@ export default function RoomVisual({ room, className = '', label }) {
         <rect x="136" y="250" width="48" height="12" rx="6" fill="#fff5dc" />
       </svg>
       <span className="room-visual__label">{room?.view}</span>
-    </div>
-  )
+    </div>);
+
 }

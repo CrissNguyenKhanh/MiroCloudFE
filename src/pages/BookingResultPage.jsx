@@ -8,7 +8,7 @@ import { getErrorMessage } from '../api/errors';
 import { ErrorState, LoadingState } from '../components/common/States';
 import RefundReceipt from '../components/payments/RefundReceipt';
 import PaymentPanel from '../components/payments/PaymentPanel';
-import { useAuth } from '../contexts/AuthContext';
+import { useOptionalAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatCurrency, formatDateVN } from '../utils/date';
 const BillingSummary = lazy(() => import('../components/billing/BillingSummary'));
@@ -17,9 +17,7 @@ export default function BookingResultPage() {
   const {
     bookingId
   } = useParams();
-  const {
-    user
-  } = useAuth();
+  const user = useOptionalAuth()?.user;
   return <BookingResult key={JSON.stringify([user?.id, bookingId])} bookingId={bookingId} userId={user?.id} />;
 }
 function BookingResult({
@@ -113,6 +111,7 @@ function BookingResult({
 
         <div className="result-card__actions">
           {api.invoices && booking.paymentStatus === "succeeded" && <Link className="button button--outline" to={`/invoices?booking_id=${encodeURIComponent(bookingId)}`}>{commerceI18n.t("commerce:mee8dd265f0")}</Link>}
+          <Link className="button button--outline" to={`/bookings/${booking.id}`}>{commerceI18n.t("commerce:thach.bookingResultDetail")}</Link>
           <Link className="button button--navy" to="/bookings">{commerceI18n.t("commerce:m3812c206c3")}</Link>
           <Link className="button button--outline" to="/">{commerceI18n.t("commerce:m86376d53a0")}</Link>
         </div>
