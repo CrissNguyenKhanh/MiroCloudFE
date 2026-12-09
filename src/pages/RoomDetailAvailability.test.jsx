@@ -2,12 +2,18 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CompareProvider } from "../contexts/CompareContext";
+import { ToastProvider } from "../contexts/ToastContext";
 
 const mocks = vi.hoisted(() => ({
   getById: vi.fn(),
   unavailableDates: vi.fn(),
   alternatives: vi.fn(),
   similar: vi.fn(),
+  wishlist: vi.fn(),
+  addToWishlist: vi.fn(),
+  removeFromWishlist: vi.fn(),
+  recordRecentlyViewed: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
@@ -17,12 +23,17 @@ vi.mock("../api", () => ({
       unavailableDates: mocks.unavailableDates,
       alternatives: mocks.alternatives,
       similar: mocks.similar,
+      wishlist: mocks.wishlist,
+      addToWishlist: mocks.addToWishlist,
+      removeFromWishlist: mocks.removeFromWishlist,
+      recordRecentlyViewed: mocks.recordRecentlyViewed,
     },
   },
   isMockMode: false,
 }));
 vi.mock("../contexts/AuthContext", () => ({
   useAuth: () => ({ isAuthenticated: true }),
+  useOptionalAuth: () => ({ isAuthenticated: true }),
 }));
 vi.mock("../components/reviews/RoomReviews", () => ({ default: () => null }));
 vi.mock("../components/media/RoomMediaGallery", () => ({
@@ -48,9 +59,13 @@ const entry = "/rooms/room-1?checkIn=2030-01-10&checkOut=2030-01-12&guests=2";
 function renderDetail() {
   return render(
     <MemoryRouter initialEntries={[entry]}>
-      <Routes>
-        <Route path="/rooms/:roomId" element={<RoomDetailPage />} />
-      </Routes>
+      <ToastProvider>
+        <CompareProvider>
+          <Routes>
+            <Route path="/rooms/:roomId" element={<RoomDetailPage />} />
+          </Routes>
+        </CompareProvider>
+      </ToastProvider>
     </MemoryRouter>,
   );
 }
@@ -63,6 +78,9 @@ describe("RoomDetailPage availability calendar", () => {
     mocks.getById.mockResolvedValue(room);
     mocks.alternatives.mockResolvedValue({ otherRooms: [] });
     mocks.similar.mockResolvedValue({ data: [] });
+    mocks.wishlist.mockResolvedValue({ data: [] });
+    mocks.addToWishlist.mockResolvedValue({ roomId: "room-1" });
+    mocks.recordRecentlyViewed.mockResolvedValue(undefined);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -117,6 +135,18 @@ describe("RoomDetailPage availability calendar", () => {
     expect(mocks.similar).toHaveBeenCalledWith("room-1", { checkIn: "2030-01-10", checkOut: "2030-01-12", limit: 4 });
   });
 
+  it("records authenticated room views and can add the room to the wishlist", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+
+    expect(await screen.findByRole("heading", { name: room.name })).toBeVisible();
+    await waitFor(() => expect(mocks.recordRecentlyViewed).toHaveBeenCalledWith("room-1"));
+    const saveButton = screen.getByRole("button", { name: `Lưu ${room.name} vào yêu thích` });
+    await user.click(saveButton);
+    await waitFor(() => expect(mocks.addToWishlist).toHaveBeenCalledWith("room-1"));
+    expect(screen.getByRole("button", { name: `Bỏ ${room.name} khỏi yêu thích` })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("hides the similar rooms section when the service returns an empty list", async () => {
     mocks.similar.mockResolvedValue({ data: [] });
     renderDetail();
@@ -143,7 +173,7 @@ describe("RoomDetailPage availability calendar", () => {
     mocks.alternatives.mockResolvedValue({ otherRooms: [alternative] });
     mocks.similar.mockResolvedValue({ data: [alternative] });
     renderDetail();
-    expect(await screen.findByRole("heading", { name: "Phòng thay thế" })).toBeVisible();
+    expect(await screen.findByText("Phòng thay thế")).toBeVisible();
     await waitFor(() => expect(mocks.similar).toHaveBeenCalled());
     expect(screen.queryByRole("heading", { name: "Phòng tương tự" })).not.toBeInTheDocument();
   });

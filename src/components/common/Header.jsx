@@ -7,12 +7,14 @@ import {
   ChevronDown,
   ConciergeBell,
   Headset,
+  Heart,
   LogOut,
   Menu,
   Receipt,
   ShieldCheck,
   Star,
   UserRound,
+  Eye,
   X,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
@@ -307,6 +309,12 @@ export default function Header() {
                     )}
                     <NavLink to="/reviews" onClick={closeMenus}>
                       <Star size={17} /> {t("nav.myReviews")}
+                    </NavLink>
+                    <NavLink to="/wishlist" onClick={closeMenus}>
+                      <Heart size={17} /> {t("nav.wishlist")}
+                    </NavLink>
+                    <NavLink to="/recently-viewed" onClick={closeMenus}>
+                      <Eye size={17} /> {t("nav.recentlyViewed")}
                     </NavLink>
                     <NavLink to="/notifications" onClick={closeMenus}>
                       <Bell size={17} /> {t("nav.notifications")}

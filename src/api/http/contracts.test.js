@@ -53,6 +53,31 @@ describe("verified backend HTTP contracts", () => {
     expect(result.data[0]).toMatchObject({ id: "room-2", roomNumber: "102", type: "deluxe", pricePerNight: 900000 });
   });
 
+  it("uses authenticated room wishlist and recently viewed endpoints", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ data: [{
+        id: "room-1", room_number: "101", room_type: "DELUXE",
+        price_per_night: 900000, capacity: 2, active: true, equipment: [],
+      }] }))
+      .mockResolvedValueOnce(jsonResponse({ data: { room_id: "room-1" } }, 201))
+      .mockResolvedValueOnce(jsonResponse(null, 204))
+      .mockResolvedValueOnce(jsonResponse(null, 204));
+    vi.stubGlobal("fetch", fetchMock);
+    const rooms = createApi().rooms;
+
+    const wishlist = await rooms.wishlist();
+    await rooms.addToWishlist("room-1");
+    await rooms.removeFromWishlist("room-1");
+    await rooms.recordRecentlyViewed("room-1");
+
+    expect(wishlist.data[0]).toMatchObject({ id: "room-1", roomNumber: "101", type: "deluxe" });
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe("/api/v1/me/wishlist");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ room_id: "room-1" });
+    expect(fetchMock.mock.calls[2][1].method).toBe("DELETE");
+    expect(new URL(fetchMock.mock.calls[3][0]).pathname).toBe("/api/v1/me/recently-viewed");
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ room_id: "room-1" });
+  });
+
   it("loads normalized amenities and room counts from the public endpoint", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [{ name: "Wi-Fi", room_count: 7 }] }));
     vi.stubGlobal("fetch", fetchMock);
