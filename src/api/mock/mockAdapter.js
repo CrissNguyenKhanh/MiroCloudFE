@@ -1739,6 +1739,71 @@ export function createMockApi() {
           .slice(0, limit).map((room) => clone(room))
       },
 
+      async wishlist() {
+        const user = requireUser()
+        const state = readMockState()
+        const saved = state.roomWishlist ?? []
+        return collection(saved
+          .filter((entry) => entry.userId === user.id)
+          .sort((left, right) => right.savedAt.localeCompare(left.savedAt))
+          .map((entry) => state.rooms.find((room) => room.id === entry.roomId && room.isBookable))
+          .filter(Boolean))
+      },
+
+      async addToWishlist(roomId) {
+        const user = requireUser()
+        let savedRoom
+        updateMockState((state) => {
+          const room = findRoom(state, roomId)
+          if (!room.isBookable) throw apiError('Phòng hiện không hoạt động.', 404, 'ROOM_NOT_FOUND')
+          state.roomWishlist ??= []
+          if (!state.roomWishlist.some((entry) => entry.userId === user.id && entry.roomId === roomId)) {
+            state.roomWishlist.push({ userId: user.id, roomId, savedAt: new Date().toISOString() })
+          }
+          savedRoom = clone(room)
+          return state
+        })
+        return savedRoom
+      },
+
+      async removeFromWishlist(roomId) {
+        const user = requireUser()
+        updateMockState((state) => {
+          state.roomWishlist = (state.roomWishlist ?? []).filter((entry) => entry.userId !== user.id || entry.roomId !== roomId)
+          return state
+        })
+      },
+
+      async recentlyViewed() {
+        const user = requireUser()
+        const state = readMockState()
+        return collection((state.recentlyViewedRooms ?? [])
+          .filter((entry) => entry.userId === user.id)
+          .sort((left, right) => right.viewedAt.localeCompare(left.viewedAt))
+          .map((entry) => state.rooms.find((room) => room.id === entry.roomId && room.isBookable))
+          .filter(Boolean))
+      },
+
+      async recordRecentlyViewed(roomId) {
+        const user = requireUser()
+        updateMockState((state) => {
+          const room = findRoom(state, roomId)
+          if (!room.isBookable) throw apiError('Phòng hiện không hoạt động.', 404, 'ROOM_NOT_FOUND')
+          state.recentlyViewedRooms ??= []
+          const viewedAt = new Date().toISOString()
+          const existing = state.recentlyViewedRooms.find((entry) => entry.userId === user.id && entry.roomId === roomId)
+          if (existing) existing.viewedAt = viewedAt
+          else state.recentlyViewedRooms.push({ userId: user.id, roomId, viewedAt })
+          const userViews = state.recentlyViewedRooms
+            .filter((entry) => entry.userId === user.id)
+            .sort((left, right) => right.viewedAt.localeCompare(left.viewedAt))
+            .slice(0, 20)
+          const retained = new Set(userViews.map((entry) => entry.roomId))
+          state.recentlyViewedRooms = state.recentlyViewedRooms.filter((entry) => entry.userId !== user.id || retained.has(entry.roomId))
+          return state
+        })
+      },
+
       async adminList(filters = {}) {
         requireRoomManager();
         const state = readMockState();

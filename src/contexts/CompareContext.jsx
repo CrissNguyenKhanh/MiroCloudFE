@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useToast } from './ToastContext'
 
 const CompareContext = createContext(null)
@@ -14,6 +14,7 @@ function readIds() {
 
 export function CompareProvider({ children }) {
   const [roomIds, setRoomIds] = useState(readIds)
+  const roomIdsRef = useRef(roomIds)
   const { showToast } = useToast()
 
   useEffect(() => {
@@ -21,25 +22,37 @@ export function CompareProvider({ children }) {
   }, [roomIds])
 
   const add = useCallback((roomId) => {
-    let added = false
-    setRoomIds((current) => {
-      if (current.includes(roomId)) return current
-      if (current.length >= MAX_COMPARE) {
-        showToast('Chỉ so sánh tối đa 3 phòng.', 'info')
-        return current
-      }
-      added = true
-      return [...current, roomId]
-    })
-    return added
+    if (typeof roomId !== 'string' || !roomId) return false
+    const current = roomIdsRef.current
+    if (current.includes(roomId)) return false
+    if (current.length >= MAX_COMPARE) {
+      showToast('Chỉ so sánh tối đa 3 phòng.', 'info')
+      return false
+    }
+    const next = [...current, roomId]
+    roomIdsRef.current = next
+    setRoomIds(next)
+    return true
   }, [showToast])
-  const remove = useCallback((roomId) => setRoomIds((current) => current.filter((id) => id !== roomId)), [])
-  const clear = useCallback(() => setRoomIds([]), [])
+  const remove = useCallback((roomId) => {
+    const next = roomIdsRef.current.filter((id) => id !== roomId)
+    roomIdsRef.current = next
+    setRoomIds(next)
+  }, [])
+  const clear = useCallback(() => {
+    roomIdsRef.current = []
+    setRoomIds([])
+  }, [])
+  const replace = useCallback((ids) => {
+    const next = [...new Set(ids.filter((id) => typeof id === 'string' && id))].slice(0, MAX_COMPARE)
+    roomIdsRef.current = next
+    setRoomIds(next)
+  }, [])
   const toggle = useCallback((roomId) => {
-    if (roomIds.includes(roomId)) { remove(roomId); return false }
+    if (roomIdsRef.current.includes(roomId)) { remove(roomId); return false }
     return add(roomId)
-  }, [add, remove, roomIds])
-  const value = useMemo(() => ({ roomIds, add, remove, clear, toggle, maxCompare: MAX_COMPARE }), [roomIds, add, remove, clear, toggle])
+  }, [add, remove])
+  const value = useMemo(() => ({ roomIds, add, remove, clear, replace, toggle, maxCompare: MAX_COMPARE }), [roomIds, add, remove, clear, replace, toggle])
   return <CompareContext.Provider value={value}>{children}</CompareContext.Provider>
 }
 

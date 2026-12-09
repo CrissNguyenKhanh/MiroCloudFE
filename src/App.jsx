@@ -19,6 +19,7 @@ import BookingDetailPage from "./pages/BookingDetailPage";
 import MyBookingsPage from "./pages/MyBookingsPage";
 import MyReviewsPage from "./pages/MyReviewsPage";
 import ComparePage from "./pages/ComparePage";
+import RoomCollectionPage from "./pages/RoomCollectionPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import AccountLayout from "./features/platform/account/AccountLayout";
 import ProfilePage from "./features/platform/account/ProfilePage";
@@ -95,6 +96,8 @@ export default function App() {
           <Route path="rooms" element={<SearchPage />} />
           <Route path="rooms/:roomId" element={<RoomDetailPage />} />
           <Route path="compare" element={<ComparePage />} />
+          <Route path="wishlist" element={<ProtectedRoute><RoomCollectionPage kind="wishlist" /></ProtectedRoute>} />
+          <Route path="recently-viewed" element={<ProtectedRoute><RoomCollectionPage kind="recentlyViewed" /></ProtectedRoute>} />
           <Route path="help" element={<HelpCenterPage />} />
           <Route
             path="login"
