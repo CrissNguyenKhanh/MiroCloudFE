@@ -2,6 +2,7 @@ import { createHttpClient } from "../client";
 import { apiConfig } from "../config";
 import { createBookingBillingHttpApi } from "./bookingBilling";
 import { createBookingsHttpApi } from "./bookings";
+import { createAmenitiesHttpApi } from "./amenities";
 import { createContentHttpApi } from "./content";
 import { createPromotionsHttpApi } from "./promotions";
 import { createInvoicesHttpApi } from "./invoices";
@@ -42,6 +43,7 @@ export function createHttpApi(config = apiConfig) {
     serviceCatalog: createServiceCatalogHttpApi(bookingRequest, config.catalogImageHosts),
     serviceCatalogAdmin: createServiceCatalogAdminHttpApi(bookingRequest, config.catalogImageHosts),
     serviceOrders: createServiceOrdersHttpApi(bookingRequest),
+    amenities: createAmenitiesHttpApi(bookingRequest),
     bookings: createBookingsHttpApi(bookingRequest),
     bookingBilling: createBookingBillingHttpApi(bookingRequest),
     payments: createPaymentsHttpApi(bookingRequest),

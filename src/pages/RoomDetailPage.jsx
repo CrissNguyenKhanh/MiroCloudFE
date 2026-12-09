@@ -1,3 +1,5 @@
+import { useTranslation as useCommerceTranslation } from "react-i18next";
+import commerceI18n from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bath,
@@ -9,35 +11,39 @@ import {
   ShieldCheck,
   Sparkles,
   UsersRound,
-  Wifi,
-} from "lucide-react";
+  Wifi } from
+"lucide-react";
 import {
   Link,
   useNavigate,
   useParams,
-  useSearchParams,
-} from "react-router-dom";
+  useSearchParams } from
+"react-router-dom";
 import { api, isMockMode } from "../api";
 import { getErrorMessage } from "../api/errors";
 import PriceSummary from "../components/bookings/PriceSummary";
 import {
   ErrorState,
   FieldError,
-  LoadingState,
-} from "../components/common/States";
+  LoadingState } from
+"../components/common/States";
 import RoomReviews from "../components/reviews/RoomReviews";
 import RoomMediaGallery from "../components/media/RoomMediaGallery";
 import RoomCard from "../components/rooms/RoomCard";
+import CompareButton from "../components/rooms/CompareButton";
+import AvailabilityCalendar from "../components/rooms/AvailabilityCalendar";
 import {
+  addDays,
   formatCurrency,
   formatDateVN,
   getDefaultStayRange,
   rangesOverlap,
   todayISO,
-  validateStay,
-} from "../utils/date";
+  validateStay } from
+"../utils/date";
 
 const amenityIcons = [Wifi, Coffee, Bath, Sparkles];
+const CALENDAR_DAYS = 90;
 
 function readGuests(value) {
   if (value === null || value === "") return 2;
@@ -45,15 +51,23 @@ function readGuests(value) {
 }
 
 export default function RoomDetailPage() {
+  useCommerceTranslation("commerce");
   const { roomId } = useParams();
   const [searchParams] = useSearchParams();
   const defaults = getDefaultStayRange();
   const [room, setRoom] = useState(null);
   const [availability, setAvailability] = useState({
     unavailableDates: [],
-    bookedRanges: [],
+    bookedRanges: []
+  });
+  const [calendar, setCalendar] = useState({
+    status: "loading",
+    dates: [],
+    from: "",
+    to: ""
   });
   const [alternatives, setAlternatives] = useState([]);
+  const [similar, setSimilar] = useState({ status: "idle", rooms: [] });
   const [availabilityWarning, setAvailabilityWarning] = useState("");
   const [status, setStatus] = useState("loading");
   const [refreshing, setRefreshing] = useState(false);
@@ -61,7 +75,7 @@ export default function RoomDetailPage() {
   const [stay, setStay] = useState({
     checkIn: searchParams.get("checkIn") || defaults.checkIn,
     checkOut: searchParams.get("checkOut") || defaults.checkOut,
-    guests: readGuests(searchParams.get("guests")),
+    guests: readGuests(searchParams.get("guests"))
   });
   const [errors, setErrors] = useState({});
   const requestIdRef = useRef(0);
@@ -75,28 +89,28 @@ export default function RoomDetailPage() {
 
     const basicErrors = validateStay({ ...stay, maxGuests: 20 });
     const canCheckStay = Object.keys(basicErrors).length === 0;
-    const detailFilters = canCheckStay
-      ? { checkIn: stay.checkIn, checkOut: stay.checkOut }
-      : {};
+    const detailFilters = canCheckStay ?
+    { checkIn: stay.checkIn, checkOut: stay.checkOut } :
+    {};
     const requests = [api.rooms.getById(roomId, detailFilters)];
 
     if (canCheckStay) {
       requests.push(
         api.rooms.unavailableDates(roomId, {
           from: stay.checkIn,
-          to: stay.checkOut,
+          to: stay.checkOut
         }),
-        api.rooms.alternatives(roomId, stay),
+        api.rooms.alternatives(roomId, stay)
       );
     }
 
     const [detailResult, datesResult, alternativesResult] =
-      await Promise.allSettled(requests);
+    await Promise.allSettled(requests);
     if (requestId !== requestIdRef.current) return;
 
     if (detailResult.status === "rejected") {
       setError(
-        getErrorMessage(detailResult.reason, "Không tìm thấy phòng này."),
+        getErrorMessage(detailResult.reason, commerceI18n.t("commerce:mb5a8df1d96"))
       );
       setStatus("error");
       setRefreshing(false);
@@ -114,7 +128,7 @@ export default function RoomDetailPage() {
 
     if (datesResult?.status === "fulfilled") {
       setAvailability(
-        datesResult.value ?? { unavailableDates: [], bookedRanges: [] },
+        datesResult.value ?? { unavailableDates: [], bookedRanges: [] }
       );
     } else {
       setAvailability({ unavailableDates: [], bookedRanges: [] });
@@ -125,11 +139,11 @@ export default function RoomDetailPage() {
       setAlternatives([]);
     }
     if (
-      datesResult?.status === "rejected" ||
-      alternativesResult?.status === "rejected"
-    ) {
-      setAvailabilityWarning(
-        "Một phần dữ liệu ngày kín hoặc phòng thay thế chưa tải được. Tình trạng cuối cùng vẫn được backend kiểm tra khi đặt.",
+    datesResult?.status === "rejected" ||
+    alternativesResult?.status === "rejected")
+    {
+      setAvailabilityWarning(commerceI18n.t("commerce:m196a1aa45c")
+
       );
     }
     setRefreshing(false);
@@ -142,35 +156,89 @@ export default function RoomDetailPage() {
     };
   }, [loadRoom]);
 
+  const similarRequestRef = useRef(0);
+  const loadSimilar = useCallback(async () => {
+    const requestId = ++similarRequestRef.current;
+    const validation = validateStay({ ...stay, maxGuests: 20 });
+    if (Object.keys(validation).length) {
+      setSimilar({ status: "empty", rooms: [] });
+      return;
+    }
+    setSimilar((current) => ({ ...current, status: "loading" }));
+    try {
+      const result = await api.rooms.similar(roomId, {
+        checkIn: stay.checkIn, checkOut: stay.checkOut, limit: 4
+      });
+      if (requestId === similarRequestRef.current)
+      setSimilar({ status: "success", rooms: result?.data ?? [] });
+    } catch (similarError) {
+      if (requestId === similarRequestRef.current)
+      setSimilar({ status: "error", rooms: [], message: getErrorMessage(similarError) });
+    }
+  }, [roomId, stay.checkIn, stay.checkOut, stay.guests]);
+
+  useEffect(() => {
+    loadSimilar();
+    return () => {similarRequestRef.current += 1;};
+  }, [loadSimilar]);
+
+  const calendarRequestRef = useRef(0);
+  const loadCalendar = useCallback(async () => {
+    const requestId = ++calendarRequestRef.current;
+    const from = todayISO();
+    const to = addDays(from, CALENDAR_DAYS);
+    setCalendar({ status: "loading", dates: [], from, to });
+    try {
+      const result = await api.rooms.unavailableDates(roomId, { from, to });
+      if (requestId !== calendarRequestRef.current) return;
+      setCalendar({
+        status: "success",
+        dates: result?.unavailableDates ?? [],
+        from,
+        to
+      });
+    } catch {
+      if (requestId !== calendarRequestRef.current) return;
+      setCalendar({ status: "error", dates: [], from, to });
+    }
+  }, [roomId]);
+
+  useEffect(() => {
+    loadCalendar();
+    return () => {
+      calendarRequestRef.current += 1;
+    };
+  }, [loadCalendar]);
+
   const checkoutQuery = useMemo(
     () =>
-      new URLSearchParams({
-        checkIn: stay.checkIn,
-        checkOut: stay.checkOut,
-        guests: String(stay.guests),
-      }).toString(),
-    [stay],
+    new URLSearchParams({
+      checkIn: stay.checkIn,
+      checkOut: stay.checkOut,
+      guests: String(stay.guests)
+    }).toString(),
+    [stay]
   );
 
   const bookedRanges = availability.bookedRanges ?? [];
   const hasRangeConflict = bookedRanges.some((range) =>
-    rangesOverlap(stay.checkIn, stay.checkOut, range.checkIn, range.checkOut),
+  rangesOverlap(stay.checkIn, stay.checkOut, range.checkIn, range.checkOut)
   );
   const isUnavailable =
-    room?.isBookable === false ||
-    room?.stay?.available === false ||
-    hasRangeConflict;
+  room?.isBookable === false ||
+  room?.stay?.available === false ||
+  hasRangeConflict;
 
   const update = (event) => {
     const { name, value } = event.target;
     setStay((current) => ({
       ...current,
-      [name]: name === "guests" ? Number(value) : value,
+      [name]: name === "guests" ? Number(value) : value
     }));
     setErrors((current) => ({
       ...current,
       [name]: undefined,
-      availability: undefined,
+      availability: undefined
     }));
   };
 
@@ -178,68 +246,71 @@ export default function RoomDetailPage() {
     event.preventDefault();
     const nextErrors = validateStay({
       ...stay,
-      maxGuests: Math.min(Number(room.capacity) || 20, 20),
+      maxGuests: Math.min(Number(room.capacity) || 20, 20)
     });
     if (isUnavailable)
-      nextErrors.availability =
-        "Phòng không còn trống trong toàn bộ khoảng ngày đã chọn.";
+    nextErrors.availability = commerceI18n.t("commerce:m523b19df38");
+
     setErrors(nextErrors);
     if (!Object.keys(nextErrors).length)
-      navigate(`/checkout/${room.id}?${checkoutQuery}`);
+    navigate(`/checkout/${room.id}?${checkoutQuery}`);
   };
 
   if (status === "loading")
-    return (
-      <div className="page-state-wrap">
-        <LoadingState label="Đang mở cửa phòng…" />
-      </div>
-    );
+  return (
+    <div className="page-state-wrap">
+        <LoadingState label={commerceI18n.t("commerce:me0df37eb65")} />
+      </div>);
+
   if (status === "error")
-    return (
-      <div className="page-state-wrap">
+  return (
+    <div className="page-state-wrap">
         <ErrorState message={error} onRetry={loadRoom} />
-      </div>
-    );
+      </div>);
+
 
   const amenities = Array.isArray(room.amenities) ? room.amenities : [];
   const unavailableDates = availability.unavailableDates ?? [];
   const detailSearch = `?${checkoutQuery}`;
+  const alternativeIds = new Set(alternatives.map((candidate) => candidate.id));
+  const similarRooms = similar.rooms.filter((candidate) => candidate.id !== room.id && !alternativeIds.has(candidate.id)).slice(0, 4);
 
   return (
     <div className="page room-detail-page">
       <div className="container room-detail__breadcrumb">
         <Link to={`/rooms?${checkoutQuery}`}>
-          <ChevronLeft size={17} /> Quay lại danh sách phòng
+          <ChevronLeft size={17} />{" "}{commerceI18n.t("commerce:m3c27176676")}{" "}
         </Link>
       </div>
       <section className="container room-detail__hero">
         <RoomMediaGallery room={room} />
         <div className="room-detail__intro">
           <div>
-            <span className="eyebrow">
-              Phòng {room.roomNumber || "—"}
-              {room.floor !== undefined ? ` · Tầng ${room.floor}` : ""}
+            <span className="eyebrow">{" "}{commerceI18n.t("commerce:m736517a901")}{" "}
+              {room.roomNumber || "—"}
+              {room.floor !== undefined ? commerceI18n.t("commerce:m0c24ee8bfc", { value0: room.floor }) : ""}
             </span>
             <h1>{room.name}</h1>
-            <p>{room.description || "Thông tin mô tả đang được cập nhật."}</p>
+            <p>{room.description || commerceI18n.t("commerce:mc7853d4527")}</p>
           </div>
           <div className="room-detail__rate">
             <strong>{formatCurrency(room.pricePerNight)}</strong>
-            <span>/ đêm</span>
+            <span>{commerceI18n.t("commerce:mdfa141f734")}</span>
           </div>
+          <CompareButton room={room} />
         </div>
         <div className="room-detail__quick-facts">
           <span>
-            <UsersRound /> <strong>{room.capacity} khách</strong>
+            <UsersRound /> <strong>{room.capacity}{" "}{commerceI18n.t("commerce:m5682784510")}</strong>
           </span>
           <span>
             <Maximize2 /> <strong>{room.size ?? "—"} m²</strong>
           </span>
           <span>
-            <BedDouble /> <strong>{room.bed || "Đang cập nhật"}</strong>
+            <BedDouble /> <strong>{room.bed || commerceI18n.t("commerce:mded74ca25e")}</strong>
           </span>
           <span>
-            <ShieldCheck /> <strong>Backend xác nhận khi đặt</strong>
+            <ShieldCheck /> <strong>{commerceI18n.t("commerce:m0d46ca6e6a")}</strong>
           </span>
         </div>
       </section>
@@ -247,85 +318,95 @@ export default function RoomDetailPage() {
       <section className="container room-detail__body">
         <div className="room-detail__content">
           <div className="content-block">
-            <span className="eyebrow">Tiện nghi trong phòng</span>
-            <h2>Mọi thứ bạn cần để thật sự nghỉ ngơi.</h2>
-            {amenities.length > 0 ? (
-              <div className="amenities-grid">
+            <span className="eyebrow">{commerceI18n.t("commerce:m6139fbf083")}</span>
+            <h2>{commerceI18n.t("commerce:m449f4469eb")}</h2>
+            {amenities.length > 0 ?
+            <div className="amenities-grid">
                 {amenities.map((amenity, index) => {
-                  const Icon = amenityIcons[index % amenityIcons.length];
-                  return (
-                    <span key={amenity}>
+                const Icon = amenityIcons[index % amenityIcons.length];
+                return (
+                  <span key={amenity}>
                       <Icon size={19} /> {amenity}
-                    </span>
-                  );
-                })}
-              </div>
-            ) : (
-              <p>Danh sách tiện nghi đang được cập nhật.</p>
-            )}
+                    </span>);
+
+              })}
+              </div> :
+
+            <p>{commerceI18n.t("commerce:m28a76bb543")}</p>
+            }
           </div>
 
           <div className="content-block availability-block">
-            <span className="eyebrow">Tình trạng theo ngày</span>
+            <span className="eyebrow">{commerceI18n.t("commerce:m563e8a6639")}</span>
             <h2>
-              {refreshing
-                ? "Đang kiểm tra khoảng ngày…"
-                : isUnavailable
-                  ? "Khoảng ngày này đã kín."
-                  : "Khoảng ngày hiện đang còn trống."}
+              {refreshing ? commerceI18n.t("commerce:m0797a21a5b") :
+
+              isUnavailable ? commerceI18n.t("commerce:mf5775f794a") : commerceI18n.t("commerce:m1603766ce1")
+
+              }
             </h2>
-            <p>
-              CloudStay kiểm tra cả khoảng lưu trú theo quy ước [ngày nhận, ngày
-              trả). Input ngày của trình duyệt không khóa từng ngày kín riêng
-              lẻ.
+            <p>{" "}{commerceI18n.t("commerce:m9bd5f40ad2")}{" "}
+
+
+
             </p>
-            {unavailableDates.length > 0 && (
-              <div className="date-chips" aria-label="Các ngày đã kín">
-                {unavailableDates.slice(0, 8).map((date) => (
-                  <span key={date}>{formatDateVN(date)}</span>
-                ))}
-                {unavailableDates.length > 8 && (
-                  <span>+{unavailableDates.length - 8} ngày</span>
-                )}
+            {unavailableDates.length > 0 &&
+            <div className="date-chips" aria-label={commerceI18n.t("commerce:mc7fcf12aa6")}>
+                {unavailableDates.slice(0, 8).map((date) =>
+              <span key={date}>{formatDateVN(date)}</span>
+              )}
+                {unavailableDates.length > 8 &&
+              <span>+{unavailableDates.length - 8}{" "}{commerceI18n.t("commerce:m8ccdd04078")}</span>
+              }
               </div>
-            )}
-            {availabilityWarning && (
-              <p className="inline-notice inline-notice--warning">
+            }
+            <AvailabilityCalendar
+              status={calendar.status}
+              unavailableDates={calendar.dates}
+              from={calendar.from}
+              to={calendar.to}
+              today={todayISO()}
+              checkIn={stay.checkIn}
+              checkOut={stay.checkOut}
+              onRetry={loadCalendar} />
+
+            {availabilityWarning &&
+            <p className="inline-notice inline-notice--warning">
                 {availabilityWarning}
               </p>
-            )}
+            }
           </div>
 
           <div className="content-block policies">
-            <span className="eyebrow">Thông tin lưu trú</span>
-            <h2>Một vài điều cần biết.</h2>
+            <span className="eyebrow">{commerceI18n.t("commerce:mc227b3f10c")}</span>
+            <h2>{commerceI18n.t("commerce:m27d6a0a86c")}</h2>
             <div className="policy-grid">
               <div>
-                <strong>Nhận & trả phòng</strong>
-                <p>
-                  Nhận phòng từ 14:00. Trả phòng trước 12:00 ngày khởi hành.
+                <strong>{commerceI18n.t("commerce:ma724f57b60")}</strong>
+                <p>{" "}{commerceI18n.t("commerce:m8c1629aca0")}{" "}
+
                 </p>
               </div>
               <div>
-                <strong>Chính sách hủy</strong>
+                <strong>{commerceI18n.t("commerce:m7dff5e13cb")}</strong>
                 <p>
-                  {isMockMode
-                    ? "Bản demo áp dụng quy tắc hủy mô phỏng."
-                    : "Khách có thể hủy đến 14:00 ngày trước ngày nhận phòng; backend quyết định cuối cùng."}
+                  {isMockMode ? commerceI18n.t("commerce:mc0a4e32b9c") : commerceI18n.t("commerce:ma779e6010a")
+
+                  }
                 </p>
               </div>
               <div>
-                <strong>Khoảng ngày</strong>
-                <p>
-                  Ngày trả phòng không tính là đêm lưu trú — áp dụng quy ước
-                  [nhận, trả).
+                <strong>{commerceI18n.t("commerce:m40aae8345d")}</strong>
+                <p>{" "}{commerceI18n.t("commerce:mb691e71d1f")}{" "}
+
+
                 </p>
               </div>
               <div>
-                <strong>Giá phòng</strong>
-                <p>
-                  Giá trên giao diện là ước tính; giá cuối cùng đến từ hệ thống
-                  đặt phòng.
+                <strong>{commerceI18n.t("commerce:mdecb4f8118")}</strong>
+                <p>{" "}{commerceI18n.t("commerce:m4443db8c21")}{" "}
+
+
                 </p>
               </div>
             </div>
@@ -333,99 +414,106 @@ export default function RoomDetailPage() {
 
           <RoomReviews roomId={roomId} />
 
-          {isUnavailable && alternatives.length > 0 && (
-            <div className="content-block">
-              <span className="eyebrow">Phòng thay thế</span>
-              <h2>Còn trống trong cùng khoảng ngày.</h2>
+          {isUnavailable && alternatives.length > 0 &&
+          <div className="content-block">
+              <span className="eyebrow">{commerceI18n.t("commerce:m6cc18de9b8")}</span>
+              <h2>{commerceI18n.t("commerce:m37047695e7")}</h2>
               <div className="room-grid room-grid--results">
-                {alternatives.slice(0, 3).map((alternative) => (
-                  <RoomCard
-                    room={alternative}
-                    key={alternative.id}
-                    search={detailSearch}
-                  />
-                ))}
+                {alternatives.slice(0, 3).map((alternative) =>
+              <RoomCard
+                room={alternative}
+                key={alternative.id}
+                search={detailSearch} />
+
+              )}
               </div>
             </div>
-          )}
+          }
+
+          {similar.status === "loading" && <div className="content-block" aria-live="polite"><p>{commerceI18n.t("commerce:m56aff0dc03")}</p></div>}
+          {similar.status === "error" && <div className="content-block" role="status"><p>{commerceI18n.t("commerce:mc830eca03d")}{" "}<button className="text-link" type="button" onClick={loadSimilar}>{commerceI18n.t("commerce:me353f2f3d3")}</button></p></div>}
+          {similar.status === "success" && similarRooms.length > 0 && <div className="content-block" aria-label={commerceI18n.t("commerce:m71a0fc04da")}>
+            <span className="eyebrow">{commerceI18n.t("commerce:m07bbb0c3e3")}</span><h2>{commerceI18n.t("commerce:m71a0fc04da")}</h2>
+            <div className="room-grid room-grid--results">{similarRooms.map((candidate) => <RoomCard room={candidate} key={candidate.id} search={detailSearch} />)}</div>
+          </div>}
         </div>
 
         <aside className="booking-panel">
-          <span className="eyebrow">Chọn kỳ nghỉ</span>
-          <h2>Giữ phòng của bạn</h2>
+          <span className="eyebrow">{commerceI18n.t("commerce:m996c84f928")}</span>
+          <h2>{commerceI18n.t("commerce:me974e0baf8")}</h2>
           <form onSubmit={continueToCheckout} noValidate>
             <div className="form-grid form-grid--two">
-              <label>
-                Nhận phòng
+              <label>{" "}{commerceI18n.t("commerce:mcb8ace7067")}{" "}
+
                 <input
                   type="date"
                   name="checkIn"
                   min={todayISO()}
                   value={stay.checkIn}
                   onChange={update}
-                  aria-invalid={Boolean(errors.checkIn)}
-                />
+                  aria-invalid={Boolean(errors.checkIn)} />
+
                 <FieldError>{errors.checkIn}</FieldError>
               </label>
-              <label>
-                Trả phòng
+              <label>{" "}{commerceI18n.t("commerce:m1a20055dec")}{" "}
+
                 <input
                   type="date"
                   name="checkOut"
                   min={stay.checkIn || todayISO()}
                   value={stay.checkOut}
                   onChange={update}
-                  aria-invalid={Boolean(errors.checkOut)}
-                />
+                  aria-invalid={Boolean(errors.checkOut)} />
+
                 <FieldError>{errors.checkOut}</FieldError>
               </label>
             </div>
-            <label>
-              Số khách
+            <label>{" "}{commerceI18n.t("commerce:m25d8ebb96a")}{" "}
+
               <select
                 name="guests"
                 value={stay.guests}
                 onChange={update}
-                aria-invalid={Boolean(errors.guests)}
-              >
+                aria-invalid={Boolean(errors.guests)}>
+
                 {Array.from(
                   { length: Math.min(Number(room.capacity) || 20, 20) },
-                  (_, index) => index + 1,
-                ).map((count) => (
-                  <option key={count} value={count}>
-                    {count} khách
-                  </option>
-                ))}
+                  (_, index) => index + 1
+                ).map((count) =>
+                <option key={count} value={count}>
+                    {count}{" "}{commerceI18n.t("commerce:m5682784510")}{" "}
+                </option>
+                )}
               </select>
               <FieldError>{errors.guests}</FieldError>
             </label>
             <PriceSummary
               room={room}
               checkIn={stay.checkIn}
-              checkOut={stay.checkOut}
-            />
-            {errors.availability && (
-              <div className="form-alert form-alert--error" role="alert">
+              checkOut={stay.checkOut} />
+
+            {errors.availability &&
+            <div className="form-alert form-alert--error" role="alert">
                 {errors.availability}
               </div>
-            )}
+            }
             <button
               className="button button--copper button--full"
               type="submit"
-              disabled={refreshing || isUnavailable}
-            >
-              {refreshing
-                ? "Đang kiểm tra…"
-                : isUnavailable
-                  ? "Khoảng ngày đã kín"
-                  : "Tiếp tục đặt phòng"}
+              disabled={refreshing || isUnavailable}>
+
+              {refreshing ? commerceI18n.t("commerce:m05a0307a9e") :
+
+              isUnavailable ? commerceI18n.t("commerce:m2b5e1a5f33") : commerceI18n.t("commerce:mc618795c37")
+
+              }
             </button>
             <p className="booking-panel__assurance">
-              <Check size={15} /> Bạn chưa bị tính phí ở bước này.
+              <Check size={15} />{" "}{commerceI18n.t("commerce:mf54f5b7f5c")}{" "}
             </p>
           </form>
         </aside>
       </section>
-    </div>
-  );
+    </div>);
+
 }

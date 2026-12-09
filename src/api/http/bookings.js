@@ -97,6 +97,16 @@ export function createBookingsHttpApi(request) {
       return normalizeBooking(response)
     },
 
+    async reschedule(id, payload = {}) {
+      const checkInDate = payload.checkInDate ?? payload.checkIn
+      const checkOutDate = payload.checkOutDate ?? payload.checkOut
+      const response = await request(`/api/v1/bookings/${encodeId(id)}/reschedule`, {
+        method: 'POST',
+        body: { check_in_date: checkInDate, check_out_date: checkOutDate },
+      })
+      return normalizeBooking(response)
+    },
+
     async adminList(filters = {}) {
       const response = await request('/api/v1/admin/bookings', { query: adminQuery(filters) })
       return mapBookingsCollection(response)

@@ -20,8 +20,10 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import { useOptionalAuth } from "./contexts/AuthContext";
 import CheckoutPage from "./pages/CheckoutPage";
 import BookingResultPage from "./pages/BookingResultPage";
+import BookingDetailPage from "./pages/BookingDetailPage";
 import MyBookingsPage from "./pages/MyBookingsPage";
 import MyReviewsPage from "./pages/MyReviewsPage";
+import ComparePage from "./pages/ComparePage";
 import NotificationsPage from "./pages/NotificationsPage";
 import AccountLayout from "./features/platform/account/AccountLayout";
 import ProfilePage from "./features/platform/account/ProfilePage";
@@ -50,6 +52,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import { STAFF_PORTAL_ROUTES } from "./routes/moduleRegistry";
 import { AdminRoute, GuestRoute, OperationsRoute, PermissionRoute, ProtectedRoute, RoleRoute } from "./routes/ProtectedRoute";
 import { PERMISSIONS, ROLES } from "./shared/auth/rbac";
+import { CompareProvider } from "./contexts/CompareContext";
 import "./pages/commerceLayout.css";
 const OperationsCalendarPage = lazy(() => import("./pages/operations/OperationsCalendarPage"));
 const OperationsFrontDeskPage = lazy(() => import("./pages/operations/OperationsFrontDeskPage"));
@@ -108,7 +111,8 @@ const RefundsPage = lazy(() => import("./pages/RefundsPage"));
 const StaffBookingBillingPage = lazy(() => import("./pages/StaffBookingBillingPage"));
 export default function App() {
   useCommerceTranslation("commerce");
-  return <>
+  return <CompareProvider>
+    <>
       <LogoutResetWatcher />
       <Routes>
         <Route element={<MainLayout />}>
@@ -119,6 +123,7 @@ export default function App() {
           <Route path="promotions" element={<Suspense fallback={<CommerceFallback />}>
                 <PromotionsPage />
               </Suspense>} />
+          <Route path="compare" element={<ComparePage />} />
           <Route path="help" element={<HelpCenterPage />} />
           <Route path="login" element={<GuestRoute>
                 <LoginPage />
@@ -144,7 +149,9 @@ export default function App() {
           <Route path="bookings" element={<ProtectedRoute>
                 <MyBookingsPage />
               </ProtectedRoute>} />
-
+          <Route path="bookings/:bookingId" element={<ProtectedRoute>
+                <BookingDetailPage />
+              </ProtectedRoute>} />
           <Route path="reviews" element={<ProtectedRoute>
                 <MyReviewsPage />
               </ProtectedRoute>} />
@@ -297,11 +304,16 @@ export default function App() {
               </Suspense>} />
         </Route>
 
+        <Route path="admin/rooms" element={<RoleRoute allowedRoles={[ROLES.MANAGER, ROLES.ADMIN]}>
+              <AdminLayout />
+            </RoleRoute>}>
+          <Route index element={<AdminRoomsPage />} />
+        </Route>
+
         <Route path="admin" element={<AdminRoute>
               <AdminLayout />
             </AdminRoute>}>
           <Route index element={<AdminDashboardPage />} />
-          <Route path="rooms" element={<AdminRoomsPage />} />
           <Route path="bookings" element={<AdminBookingsPage />} />
           <Route path="reviews" element={<AdminReviewsPage />} />
           <Route path="notifications" element={<AdminNotificationsPage />} />
@@ -321,5 +333,6 @@ export default function App() {
             <Route index element={portal.element} />
           </Route>)}
       </Routes>
-    </>;
+    </>
+    </CompareProvider>;
 }

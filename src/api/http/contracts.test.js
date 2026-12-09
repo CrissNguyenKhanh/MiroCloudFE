@@ -26,6 +26,41 @@ describe("verified backend HTTP contracts", () => {
     vi.unstubAllGlobals();
   });
 
+  it("sends a strict reschedule request and maps the returned booking", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {
+      id: "booking-1", booking_code: "CS-ABC123", check_in_date: "2028-03-04",
+      check_out_date: "2028-03-06", can_reschedule: true,
+    } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await createApi().bookings.reschedule("booking-1", {
+      checkIn: "2028-03-04", checkOut: "2028-03-06", displayOnly: true,
+    });
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe("/api/v1/bookings/booking-1/reschedule");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ check_in_date: "2028-03-04", check_out_date: "2028-03-06" });
+    expect(result).toMatchObject({ id: "booking-1", code: "CS-ABC123", canReschedule: true });
+  });
+
+  it("maps the similar rooms endpoint and preserves the requested date query", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [{
+      id: "room-2", room_number: "102", room_type: "DELUXE", price_per_night: 900000,
+      capacity: 2, active: true, equipment: [],
+    }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await createApi().rooms.similar("room-1", { checkIn: "2028-03-04", checkOut: "2028-03-06", limit: 4 });
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe("/api/v1/rooms/room-1/similar");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ check_in: "2028-03-04", check_out: "2028-03-06", limit: "4" });
+    expect(result.data[0]).toMatchObject({ id: "room-2", roomNumber: "102", type: "deluxe", pricePerNight: 900000 });
+  });
+
+  it("loads normalized amenities and room counts from the public endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [{ name: "Wi-Fi", room_count: 7 }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await createApi().amenities.list();
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe("/api/v1/amenities");
+    expect(result.data).toEqual([{ name: "Wi-Fi", roomCount: 7 }]);
+  });
+
   it("uses /rooms/search query names and preserves pagination metadata", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
@@ -209,6 +244,25 @@ describe("verified backend HTTP contracts", () => {
       expect.objectContaining({ id: "room-1", isBookable: true }),
       expect.objectContaining({ id: "room-2", isBookable: false }),
     ]);
+  });
+
+  it("loads confirmed future room bookings for the deactivation warning", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [
+      { id: "booking-1", booking_code: "CS-101", check_in_date: "2028-03-02", check_out_date: "2028-03-04" },
+    ] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await createApi().rooms.futureBookings("room-1");
+
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe(
+      "/api/v1/admin/rooms/room-1/future-bookings",
+    );
+    expect(result).toEqual([{
+      id: "booking-1",
+      bookingCode: "CS-101",
+      checkInDate: "2028-03-02",
+      checkOutDate: "2028-03-04",
+    }]);
   });
 
   it("maps admin booking filters to the backend snake_case query contract", async () => {

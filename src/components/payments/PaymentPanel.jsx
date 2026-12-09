@@ -13,15 +13,17 @@ const uncertainMessage = () => commerceI18n.t("commerce:meb26ad081e");
 export default function PaymentPanel({
   booking,
   onPaymentChange,
+  onPaymentRecord,
   userId
 }) {
   useCommerceTranslation("commerce");
   const slot = paymentIntentSlot(userId, booking.id);
-  return <ScopedPaymentPanel key={slot ?? booking.id} booking={booking} slot={slot} onPaymentChange={onPaymentChange} />;
+  return <ScopedPaymentPanel key={slot ?? booking.id} booking={booking} slot={slot} onPaymentChange={onPaymentChange} onPaymentRecord={onPaymentRecord} />;
 }
 function ScopedPaymentPanel({
   booking,
   onPaymentChange,
+  onPaymentRecord,
   slot
 }) {
   useCommerceTranslation("commerce");
@@ -39,6 +41,8 @@ function ScopedPaymentPanel({
   const succeeded = useRef(booking.paymentStatus === "succeeded");
   const onChange = useRef(onPaymentChange);
   onChange.current = onPaymentChange;
+  const onRecord = useRef(onPaymentRecord);
+  onRecord.current = onPaymentRecord;
   function setReady(value) {
     canSubmit.current = value;
     setReconciled(value);
@@ -61,6 +65,7 @@ function ScopedPaymentPanel({
     if (succeeded.current && next?.status !== "succeeded") return;
     if (next?.status === "succeeded") succeeded.current = true;
     setPayment(next);
+    onRecord.current?.(next);
     const paymentStatus = next?.status ?? "unpaid";
     if (paymentStatus === "succeeded" || fromPost && paymentStatus === "failed") closeIntent();
     onChange.current?.({

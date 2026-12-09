@@ -112,8 +112,25 @@ export function createRoomsHttpApi(request) {
       return normalizeAlternatives(response)
     },
 
+    async similar(id, filters = {}) {
+      const response = await request(`/api/v1/rooms/${encodeId(id)}/similar`, {
+        query: { ...stayQuery(filters), ...(filters.limit === undefined ? {} : { limit: filters.limit }) },
+      })
+      return mapRoomsCollection(response)
+    },
+
     async adminList() {
       return mapRoomsCollection(await request('/api/v1/admin/rooms'))
+    },
+
+    async futureBookings(id) {
+      const response = await request(`/api/v1/admin/rooms/${encodeId(id)}/future-bookings`)
+      return asCollection(response, ['bookings']).data.map((booking) => ({
+        id: booking.id,
+        bookingCode: booking.booking_code ?? booking.bookingCode,
+        checkInDate: booking.check_in_date ?? booking.checkInDate,
+        checkOutDate: booking.check_out_date ?? booking.checkOutDate,
+      }))
     },
 
     async create(payload) {
