@@ -137,6 +137,19 @@ describe('AdminRoomsPage inventory', () => {
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ amenities: ['Wi-Fi tốc độ cao', 'WIFI'] })))
   })
 
+  it('adds an amenity from API suggestions to the amenities array', async () => {
+    mocks.adminList.mockResolvedValue({ data: [] })
+    mocks.amenitiesList.mockResolvedValue({ data: [{ name: 'Wi-Fi', roomCount: 3 }] })
+    mocks.create.mockResolvedValue({ id: 'room-new', name: 'New Room', roomNumber: '501' })
+    render(<AdminRoomsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: /Thêm phòng/ }))
+    await userEvent.type(screen.getByLabelText('Tên phòng'), 'New Room')
+    await userEvent.type(screen.getByLabelText('Số phòng'), '501')
+    await userEvent.click(await screen.findByRole('button', { name: /Wi-Fi 3/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Lưu phòng/ }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ amenities: ['Wi-Fi tốc độ cao', 'Smart TV', 'Wi-Fi'] })))
+  })
+
   it('warns before deactivation when confirmed bookings remain', async () => {
     const activeRoom = { ...inactiveRoom, id: 'room-1', roomNumber: '101', name: 'City Room', isBookable: true }
     mocks.adminList.mockResolvedValue({ data: [activeRoom] })

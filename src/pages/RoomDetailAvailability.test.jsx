@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -114,6 +115,37 @@ describe("RoomDetailPage availability calendar", () => {
     const link = await screen.findByRole("link", { name: "Xem Deluxe Garden" });
     expect(link).toHaveAttribute("href", "/rooms/room-2?checkIn=2030-01-10&checkOut=2030-01-12&guests=2");
     expect(mocks.similar).toHaveBeenCalledWith("room-1", { checkIn: "2030-01-10", checkOut: "2030-01-12", limit: 4 });
+  });
+
+  it("hides the similar rooms section when the service returns an empty list", async () => {
+    mocks.similar.mockResolvedValue({ data: [] });
+    renderDetail();
+    await waitFor(() => expect(mocks.similar).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "Phòng tương tự" })).not.toBeInTheDocument();
+  });
+
+  it("shows a local retry when similar rooms fail without blocking the room page", async () => {
+    mocks.similar.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ data: [] });
+    renderDetail();
+    const retry = await screen.findByRole("button", { name: "Thử lại" });
+    expect(screen.getByRole("heading", { name: room.name })).toBeVisible();
+    await userEvent.click(retry);
+    await waitFor(() => expect(mocks.similar).toHaveBeenCalledTimes(2));
+  });
+
+  it("does not repeat a room already shown in the alternatives section", async () => {
+    const alternative = { ...room, id: "room-2", roomNumber: "802", name: "Shared candidate" };
+    mocks.getById.mockResolvedValue({ ...room, stay: { available: false } });
+    mocks.unavailableDates.mockResolvedValue({
+      from: "2030-01-10", to: "2030-01-12", unavailableDates: ["2030-01-10"],
+      bookedRanges: [{ checkIn: "2030-01-10", checkOut: "2030-01-12" }],
+    });
+    mocks.alternatives.mockResolvedValue({ otherRooms: [alternative] });
+    mocks.similar.mockResolvedValue({ data: [alternative] });
+    renderDetail();
+    expect(await screen.findByRole("heading", { name: "Phòng thay thế" })).toBeVisible();
+    await waitFor(() => expect(mocks.similar).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "Phòng tương tự" })).not.toBeInTheDocument();
   });
 
   it("keeps the page usable and offers a retry when the calendar request fails", async () => {
