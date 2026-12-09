@@ -676,7 +676,8 @@
     "INTERNAL_ERROR": "The request could not be processed. Try again.",
     "IDENTITY_CHECK_FAILED": "Your account could not be verified. Try again.",
     "INVALID_SERVICE_IMAGE": "Use a public HTTPS image URL from an approved host.",
-    "ROOM_CATEGORY_CHANGE_REQUIRES_APPROVAL": "Discounted bookings can only transfer to the same room category until a category-change policy is approved."
+    "ROOM_CATEGORY_CHANGE_REQUIRES_APPROVAL": "Discounted bookings can only transfer to the same room category until a category-change policy is approved.",
+    "REFUND_NOT_ELIGIBLE": "This payment is no longer eligible for a refund. Reload its current status."
   },
   "pagination": {
     "page": "Page {{page}}",

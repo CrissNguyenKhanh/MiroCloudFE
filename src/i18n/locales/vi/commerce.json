@@ -676,15 +676,16 @@
     "INTERNAL_ERROR": "Không thể xử lý yêu cầu. Vui lòng thử lại.",
     "IDENTITY_CHECK_FAILED": "Không thể xác minh tài khoản. Vui lòng thử lại.",
     "INVALID_SERVICE_IMAGE": "Dùng URL ảnh HTTPS công khai từ máy chủ được cho phép.",
-    "ROOM_CATEGORY_CHANGE_REQUIRES_APPROVAL": "Đặt phòng có ưu đãi chỉ được chuyển sang phòng cùng hạng cho đến khi có chính sách chuyển hạng được phê duyệt."
+    "ROOM_CATEGORY_CHANGE_REQUIRES_APPROVAL": "Đặt phòng có ưu đãi chỉ được chuyển sang phòng cùng hạng cho đến khi có chính sách chuyển hạng được phê duyệt.",
+    "REFUND_NOT_ELIGIBLE": "Giao dịch không còn đủ điều kiện hoàn tiền. Vui lòng tải lại trạng thái hiện tại."
   },
   "pagination": {
     "page": "Trang {{page}}",
     "next": "Trang sau"
   },
   "serviceOrderActions": {
-    "cancel": "Hủy đơn dịch vụ",
-    "complete": "Hoàn tất"
+    "cancel": "Hủy đơn",
+    "complete": "Hoàn thành"
   },
   "revenueCopy": {
     "paymentNote": "{{count}} thanh toán thành công · Trung bình {{amount}}/thanh toán",
