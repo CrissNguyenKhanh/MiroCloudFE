@@ -119,6 +119,33 @@ export function createRoomsHttpApi(request) {
       return mapRoomsCollection(response)
     },
 
+    async wishlist() {
+      return mapRoomsCollection(await request('/api/v1/me/wishlist'))
+    },
+
+    async addToWishlist(id) {
+      const response = await request('/api/v1/me/wishlist', {
+        method: 'POST',
+        body: { room_id: id },
+      })
+      return fromApi(response)
+    },
+
+    async removeFromWishlist(id) {
+      await request(`/api/v1/me/wishlist/${encodeId(id)}`, { method: 'DELETE' })
+    },
+
+    async recentlyViewed() {
+      return mapRoomsCollection(await request('/api/v1/me/recently-viewed'))
+    },
+
+    async recordRecentlyViewed(id) {
+      await request('/api/v1/me/recently-viewed', {
+        method: 'POST',
+        body: { room_id: id },
+      })
+    },
+
     async adminList() {
       return mapRoomsCollection(await request('/api/v1/admin/rooms'))
     },

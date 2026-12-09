@@ -2,6 +2,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CompareProvider } from "../contexts/CompareContext";
+import { ToastProvider } from "../contexts/ToastContext";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -85,7 +87,11 @@ describe("room listing media", () => {
     }));
     render(
       <MemoryRouter initialEntries={["/rooms?page=1"]}>
-        <SearchPage />
+        <ToastProvider>
+          <CompareProvider>
+            <SearchPage />
+          </CompareProvider>
+        </ToastProvider>
       </MemoryRouter>,
     );
 

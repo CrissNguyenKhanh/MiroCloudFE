@@ -31,6 +31,8 @@ import RoomReviews from "../components/reviews/RoomReviews";
 import RoomMediaGallery from "../components/media/RoomMediaGallery";
 import RoomCard from "../components/rooms/RoomCard";
 import CompareButton from "../components/rooms/CompareButton";
+import RoomSaveButton from "../components/rooms/RoomSaveButton";
+import { useOptionalAuth } from "../contexts/AuthContext";
 import AvailabilityCalendar from "../components/rooms/AvailabilityCalendar";
 import {
   addDays,
@@ -80,6 +82,19 @@ export default function RoomDetailPage() {
   const [errors, setErrors] = useState({});
   const requestIdRef = useRef(0);
   const navigate = useNavigate();
+  const auth = useOptionalAuth();
+  const [recentlyViewedError, setRecentlyViewedError] = useState("");
+
+  useEffect(() => {
+    if (!auth?.isAuthenticated || !room?.id || typeof api.rooms.recordRecentlyViewed !== "function") return;
+    let active = true;
+    api.rooms.recordRecentlyViewed(room.id).then(() => {
+      if (active) setRecentlyViewedError("");
+    }).catch((recordError) => {
+      if (active) setRecentlyViewedError(getErrorMessage(recordError));
+    });
+    return () => { active = false; };
+  }, [auth?.isAuthenticated, room?.id]);
 
   const loadRoom = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -298,6 +313,8 @@ export default function RoomDetailPage() {
             <span>{commerceI18n.t("commerce:mdfa141f734")}</span>
           </div>
           <CompareButton room={room} />
+          <RoomSaveButton room={room} />
+          {recentlyViewedError && <p role="alert">{recentlyViewedError}</p>}
         </div>
         <div className="room-detail__quick-facts">
           <span>

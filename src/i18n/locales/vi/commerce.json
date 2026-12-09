@@ -768,7 +768,24 @@
       "Ngày và khách",
       "Xác nhận giá",
       "Đặt phòng"
-    ]
+    ],
+    "collections": {
+      "addFavoriteAria": "Lưu {{name}} vào yêu thích",
+      "removeFavoriteAria": "Bỏ {{name}} khỏi yêu thích",
+      "saved": "Đã yêu thích",
+      "save": "Yêu thích",
+      "removeFromWishlist": "Bỏ yêu thích",
+      "eyebrow": "Tài khoản của bạn",
+      "wishlistTitle": "Phòng yêu thích",
+      "wishlistDescription": "Những phòng bạn đã lưu để xem lại.",
+      "recentlyViewedTitle": "Đã xem gần đây",
+      "recentlyViewedDescription": "Tối đa 20 phòng bạn đã xem gần nhất.",
+      "loading": "Đang tải danh sách phòng…",
+      "emptyTitle": "Chưa có phòng nào",
+      "emptyWishlist": "Lưu phòng bạn quan tâm để dễ dàng tìm lại.",
+      "emptyRecentlyViewed": "Các phòng bạn đã xem sẽ xuất hiện ở đây.",
+      "exploreRooms": "Khám phá phòng"
+    }
   },
   "m1654cead7a": "Máy chủ trả về danh sách không đúng định dạng.",
   "m65d5c690da": "Khách lưu trú",

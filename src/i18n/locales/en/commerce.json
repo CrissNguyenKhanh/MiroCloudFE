@@ -768,7 +768,24 @@
       "Dates & guests",
       "Price review",
       "Booking"
-    ]
+    ],
+    "collections": {
+      "addFavoriteAria": "Save {{name}} to wishlist",
+      "removeFavoriteAria": "Remove {{name}} from wishlist",
+      "saved": "Saved",
+      "save": "Save",
+      "removeFromWishlist": "Remove from wishlist",
+      "eyebrow": "Your account",
+      "wishlistTitle": "Wishlist",
+      "wishlistDescription": "Rooms you saved to revisit later.",
+      "recentlyViewedTitle": "Recently viewed",
+      "recentlyViewedDescription": "Up to 20 rooms you viewed most recently.",
+      "loading": "Loading rooms...",
+      "emptyTitle": "No rooms yet",
+      "emptyWishlist": "Save rooms you are interested in to find them easily later.",
+      "emptyRecentlyViewed": "Rooms you visit will appear here.",
+      "exploreRooms": "Explore rooms"
+    }
   },
   "m1654cead7a": "The server returned an invalid list format.",
   "m65d5c690da": "Guest",
