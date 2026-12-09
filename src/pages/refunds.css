@@ -1,0 +1,42 @@
+.refund-workspace {
+  display: grid;
+  gap: 1rem;
+}
+
+.refund-field {
+  display: grid;
+  gap: .5rem;
+  max-width: 32rem;
+}
+
+.refund-field select,
+.refund-field textarea {
+  width: 100%;
+  padding: .65rem;
+  border: 1px solid #a9b6c4;
+  border-radius: .5rem;
+  font: inherit;
+}
+
+.refund-field textarea {
+  min-height: 5rem;
+}
+
+.refund-actions {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+
+.refund-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.refund-facts dd {
+  margin: 0;
+  font-weight: 600;
+}

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  Award,
   Bell,
   Building2,
   CalendarCheck2,
   ChevronDown,
+  ConciergeBell,
   Headset,
   LogOut,
   Menu,
+  Receipt,
   ShieldCheck,
   Star,
   UserRound,
@@ -17,6 +20,9 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../api";
 import { getErrorMessage } from "../../api/errors";
 import { useAuth } from "../../contexts/AuthContext";
+import { canReadOwnInvoices } from "../invoices/invoiceFormat";
+import { canReadMembership } from "../membership/access";
+import { canViewOwnOrders } from "../services/orderManagement";
 import { useToast } from "../../contexts/ToastContext";
 import NotificationDropdown from "../../features/platform/notifications/NotificationDropdown";
 import {
@@ -35,6 +41,8 @@ const NOTIFICATION_POLL_INTERVAL_MS = 60_000;
 const navItems = [
   { to: "/", key: "home", end: true },
   { to: "/rooms", key: "rooms" },
+  { to: "/services", key: "services" },
+  { to: "/promotions", key: "promotions" },
   { to: "/help", key: "help" },
   { to: "/bookings", key: "myBookings", protected: true },
   { to: "/notifications", key: "notifications", protected: true },
@@ -216,6 +224,7 @@ export default function Header() {
         >
           {navItems.map((item) => {
             if (item.protected && !isAuthenticated) return null;
+            if (item.allowed && !item.allowed(user?.role)) return null;
             return (
               <NavLink
                 key={item.to}
@@ -281,6 +290,21 @@ export default function Header() {
                     <NavLink to="/bookings" onClick={closeMenus}>
                       <CalendarCheck2 size={17} /> {t("nav.myBookings")}
                     </NavLink>
+                    {api?.serviceOrders && canViewOwnOrders(role ?? user?.role) && (
+                      <NavLink to="/services/orders" onClick={closeMenus}>
+                        <ConciergeBell size={17} /> {t("nav.serviceOrders")}
+                      </NavLink>
+                    )}
+                    {api?.membership && canReadMembership(role ?? user?.role) && (
+                      <NavLink to="/membership" onClick={closeMenus}>
+                        <Award size={17} /> {t("nav.membership")}
+                      </NavLink>
+                    )}
+                    {api?.invoices && canReadOwnInvoices(role ?? user?.role) && (
+                      <NavLink to="/invoices" onClick={closeMenus}>
+                        <Receipt size={17} /> {t("nav.myInvoices")}
+                      </NavLink>
+                    )}
                     <NavLink to="/reviews" onClick={closeMenus}>
                       <Star size={17} /> {t("nav.myReviews")}
                     </NavLink>

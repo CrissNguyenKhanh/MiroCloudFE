@@ -41,6 +41,10 @@ Tài liệu này ghi lại contract frontend đã đối chiếu read-only với
 | Admin users | `GET /admin/users`, `PATCH /admin/users/:id/status` | `ACTIVE` hoặc `LOCKED` | Hoàn tất |
 | Admin outbox | `GET /admin/outbox`, `POST /admin/outbox/retry` | JWT admin; không body retry | Hoàn tất |
 
+## H02 Payment MOCK trong nhánh phát triển
+
+Trang kết quả booking giữ intent trong `sessionStorage` theo backend, người dùng và booking. Sau phản hồi POST chưa rõ kết quả, trang cần một GET hợp lệ trước khi cho gửi lại cùng `Idempotency-Key`. POST trả `FAILED` là kết quả nghiệp vụ và mở lượt thử lại với key mới. Mã đã kiểm chứng bằng test cục bộ. Bằng chứng PostgreSQL và browser real mode, cùng liên kết đặc tả theo Git SHA, sẽ được bổ sung khi có đích test và commit tài liệu.
+
 ## Identity Service
 
 | Endpoint | Contract |
@@ -250,3 +254,7 @@ Không chạy migration/seed hoặc thao tác ghi trên Neon dùng chung để �
 - Không có API doanh thu/thống kê toàn hệ thống; dashboard không bịa số liệu.
 - Notification mark-all vẫn gọi từng item; outbox retry cần admin kích hoạt.
 - Render hiện allow CORS/WebSocket origin `https://cloudstay-docker-fe.pages.dev`, không khớp frontend tham chiếu `https://mirocloudfe.pages.dev`; cần sửa cấu hình deployment trước khi Real API chạy được trong browser.
+
+## H12 Service Catalog (nhánh phát triển)
+
+Trang công khai `/services` gọi `GET /api/v1/services` qua Booking origin trong real mode và nhận `{ "data": [...] }`. Catalog mock/offline hiển thị lỗi tải. Cấu hình `VITE_SERVICE_CATALOG_IMAGE_HOSTS` bằng tên host ảnh HTTPS công khai đã được owner duyệt, phân tách bằng dấu phẩy. Cấu hình rỗng hoặc URL ngoài danh sách dùng placeholder. H12 cần bằng chứng PostgreSQL và browser real mode trước nghiệm thu.
