@@ -123,6 +123,13 @@ describe("AdminLayout notification realtime and fallback", () => {
       "Yêu cầu lưu trú",
       "Thống kê sử dụng",
       "Lịch sử vận hành",
+      "Xử lý đơn dịch vụ",
+      "Danh mục dịch vụ",
+      "Ưu đãi & Voucher",
+      "Quản lý hội viên",
+      "Quản lý chứng từ",
+      "Hoàn tiền",
+      "Thống kê doanh thu",
       "Hồ sơ cá nhân",
       "Bảo mật tài khoản",
     ]);

@@ -32,8 +32,13 @@
   "nav": {
     "home": "Home",
     "rooms": "Rooms",
+    "services": "Services",
+    "promotions": "Offers",
     "help": "Help",
     "myBookings": "My Bookings",
+    "serviceOrders": "Service Orders",
+    "membership": "Membership",
+    "myInvoices": "My Invoices",
     "notifications": "Notifications",
     "login": "Sign in",
     "register": "Register",
@@ -80,12 +85,15 @@
     "supportDesk": "Support Desk",
     "personalAccount": "Personal Account",
     "workPortal": "Work Portal",
-    "operations": "Operations Portal"
+    "operations": "Operations Portal",
+    "commerceTitle": "CloudStay Commerce & Billing",
+    "commerceNavAria": "Commerce and billing navigation"
   },
   "navGroups": {
     "platform": "Platform & Administration",
     "booking-ops": "Rooms & Bookings",
     "operations": "Hotel Operations",
+    "commerce-ops": "Commerce & Services",
     "staff-workspace": "Support & Notifications",
     "personal": "Personal"
   },
@@ -121,7 +129,17 @@
     "/account/security": "Security & Password",
     "/bookings": "My Bookings",
     "/reviews": "My Reviews",
-    "/account/support": "Support Requests"
+    "/account/support": "Support Requests",
+    "/membership": "Membership & Points",
+    "/services/orders": "Service Orders",
+    "/invoices": "My Invoices",
+    "/services/manage": "Service Orders",
+    "/services/admin": "Service Catalog",
+    "/promotions/manage": "Offers & Vouchers",
+    "/membership/manage": "Membership Admin",
+    "/invoices/staff": "Staff Invoices",
+    "/payments/refunds": "Refunds",
+    "/reports/revenue": "Revenue Analytics"
   },
   "badgeStatuses": {
     "active": "Active",

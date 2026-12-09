@@ -351,6 +351,26 @@ export function canRoleAccessPath(role, path) {
   if (pathname === '/support' || pathname.startsWith('/support/')) {
     return hasAnyRole(normalized, [ROLES.SUPPORT, ROLES.MANAGER, ROLES.ADMIN])
   }
+  if (pathname === '/services/admin' || pathname.startsWith('/services/admin/') ||
+      pathname === '/promotions/manage' || pathname.startsWith('/promotions/manage/') ||
+      pathname === '/membership/manage' || pathname.startsWith('/membership/manage/') ||
+      pathname === '/reports/revenue' || pathname.startsWith('/reports/revenue/')) {
+    return hasAnyRole(normalized, [ROLES.MANAGER, ROLES.ADMIN])
+  }
+  if (pathname === '/services/manage' || pathname.startsWith('/services/manage/') ||
+      pathname === '/invoices/staff' || pathname.startsWith('/invoices/staff/') ||
+      pathname === '/payments/refunds' || pathname.startsWith('/payments/refunds/')) {
+    return hasAnyRole(normalized, [ROLES.RECEPTIONIST, ROLES.MANAGER, ROLES.ADMIN])
+  }
+  if (pathname === '/membership' || pathname.startsWith('/membership/')) {
+    return hasPermission(normalized, PERMISSIONS.MEMBERSHIP_READ_OWN)
+  }
+  if (pathname === '/services/orders' || pathname.startsWith('/services/orders/') || /^\/services\/[^/]+\/order(?:\/|$)/.test(pathname)) {
+    return hasPermission(normalized, PERMISSIONS.SERVICES_ORDER_OWN)
+  }
+  if (pathname === '/invoices' || pathname.startsWith('/invoices/')) {
+    return hasPermission(normalized, PERMISSIONS.BOOKINGS_READ_OWN)
+  }
   return true
 }
 

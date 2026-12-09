@@ -32,8 +32,13 @@
   "nav": {
     "home": "Trang chủ",
     "rooms": "Phòng",
+    "services": "Dịch vụ",
+    "promotions": "Ưu đãi",
     "help": "Trợ giúp",
     "myBookings": "Đơn của tôi",
+    "serviceOrders": "Đơn dịch vụ",
+    "membership": "Hội viên",
+    "myInvoices": "Chứng từ của tôi",
     "notifications": "Thông báo",
     "login": "Đăng nhập",
     "register": "Đăng ký",
@@ -80,12 +85,15 @@
     "supportDesk": "Chăm sóc KH",
     "personalAccount": "Tài khoản cá nhân",
     "workPortal": "Cổng công việc",
-    "operations": "Cổng vận hành"
+    "operations": "Cổng vận hành",
+    "commerceTitle": "CloudStay Kinh doanh & Dịch vụ",
+    "commerceNavAria": "Điều hướng kinh doanh và dịch vụ"
   },
   "navGroups": {
     "platform": "Nền tảng & Quản trị",
     "booking-ops": "Phòng & Đặt chỗ",
     "operations": "Vận hành khách sạn",
+    "commerce-ops": "Kinh doanh & Dịch vụ",
     "staff-workspace": "Hỗ trợ & Thông báo",
     "personal": "Cá nhân"
   },
@@ -121,7 +129,17 @@
     "/account/security": "Bảo mật tài khoản",
     "/bookings": "Đơn đặt phòng",
     "/reviews": "Đánh giá của tôi",
-    "/account/support": "Yêu cầu hỗ trợ"
+    "/account/support": "Yêu cầu hỗ trợ",
+    "/membership": "Hội viên & Điểm thưởng",
+    "/services/orders": "Đơn dịch vụ",
+    "/invoices": "Chứng từ của tôi",
+    "/services/manage": "Xử lý đơn dịch vụ",
+    "/services/admin": "Danh mục dịch vụ",
+    "/promotions/manage": "Ưu đãi & Voucher",
+    "/membership/manage": "Quản lý hội viên",
+    "/invoices/staff": "Quản lý chứng từ",
+    "/payments/refunds": "Hoàn tiền",
+    "/reports/revenue": "Thống kê doanh thu"
   },
   "badgeStatuses": {
     "active": "Hoạt động",

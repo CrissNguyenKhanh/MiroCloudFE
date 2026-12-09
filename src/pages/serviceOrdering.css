@@ -1,0 +1,42 @@
+.service-order h1 {
+  margin-block: 1rem;
+}
+
+.service-order__form {
+  display: grid;
+  gap: .9rem;
+  max-width: 40rem;
+  margin: 1rem 0;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #e3dfd6;
+  border-radius: 16px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+
+.service-order__form label {
+  display: grid;
+  gap: .25rem;
+}
+
+.service-order__form select, .service-order__form input {
+  min-width: 0;
+  width: 100%;
+}
+
+.service-order__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.service-order__receipt > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr);
+  gap: .75rem;
+  margin-block: .5rem;
+}
+
+.service-order__receipt dd {
+  margin: 0;
+}

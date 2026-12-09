@@ -1,0 +1,23 @@
+.catalog-admin__summary, .catalog-admin__filters, .catalog-admin__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.catalog-admin__summary > div {
+  flex: 1 1 9rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--line, #e3dfd6);
+  border-radius: .75rem;
+}
+.catalog-admin__summary dd { margin: 0; font-size: 1.4rem; font-weight: 650; }
+.catalog-admin__filters { align-items: end; margin-block: 1rem; }
+.catalog-admin__filters label { display: grid; flex: 1 1 10rem; gap: .3rem; }
+.catalog-admin__filters input, .catalog-admin__filters select { min-width: 0; width: 100%; }
+.catalog-admin__table { max-width: 100%; overflow-x: auto; }
+.catalog-admin__name { min-width: 10rem; }
+.catalog-admin__name .service-card__media { width: 5rem; height: 3.5rem; }
+.catalog-admin__name .service-card__placeholder { font-size: .63rem; }
+.catalog-admin__actor { display: block; overflow-wrap: anywhere; max-width: 13rem; }
+.catalog-admin__modal { max-height: 90dvh; overflow-y: auto; width: min(100%, 36rem); }
+.catalog-admin__preview { width: min(100%, 14rem); }

@@ -1,3 +1,5 @@
+import commerceVi from "./locales/vi/commerce.json";
+import commerceEn from "./locales/en/commerce.json";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import commonVi from "./locales/vi/common.json";
@@ -60,6 +62,7 @@ export function persistLanguage(lang) {
 export const i18nResources = {
   vi: {
     common: commonVi,
+    commerce: commerceVi,
     auth: authVi,
     account: accountVi,
     support: supportVi,
@@ -68,6 +71,7 @@ export const i18nResources = {
   },
   en: {
     common: commonEn,
+    commerce: commerceEn,
     auth: authEn,
     account: accountEn,
     support: supportEn,
@@ -85,7 +89,7 @@ if (!i18n.isInitialized) {
     fallbackLng: DEFAULT_LANGUAGE,
     supportedLngs: SUPPORTED_LANGUAGES,
     defaultNS: "common",
-    ns: ["common", "auth", "account", "support", "admin", "operations"],
+    ns: ["commerce", "common", "auth", "account", "support", "admin", "operations"],
     interpolation: {
       escapeValue: false,
     },

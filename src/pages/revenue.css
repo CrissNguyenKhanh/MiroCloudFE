@@ -1,0 +1,253 @@
+.revenue-page {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  padding-block: clamp(22px, 4vw, 44px) 60px;
+  color: var(--ink);
+}
+
+.revenue-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.revenue-heading h1 {
+  margin: 0;
+  font-size: clamp(1.42rem, 3.1vw, 2.4rem);
+  line-height: 1.18;
+}
+
+.revenue-heading p,
+.revenue-panel p,
+.revenue-metric p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: .86rem;
+}
+
+.revenue-page .button {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.revenue-export:disabled {
+  opacity: .48;
+  cursor: default;
+}
+
+.revenue-panel,
+.revenue-metric {
+  min-width: 0;
+  margin: 0;
+  padding: 15px 18px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.revenue-panel h2,
+.revenue-metric h2 {
+  margin: 0;
+  color: var(--navy-950);
+  font-size: 1.12rem;
+  line-height: 1.25;
+}
+
+.revenue-filters {
+  display: grid;
+  grid-template-columns: minmax(0, auto) repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.revenue-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+}
+
+.revenue-presets .button[aria-pressed="true"] {
+  color: var(--white);
+  background: var(--navy-900);
+  border-color: var(--navy-900);
+}
+
+.revenue-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: .78rem;
+  font-weight: 650;
+}
+
+.revenue-filters input,
+.revenue-filters select {
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.revenue-filters .field-error { grid-column: 1 / -1; }
+
+.revenue-range,
+.revenue-comparison {
+  margin: 0;
+  font-size: .83rem;
+  color: var(--muted);
+}
+
+.revenue-comparison { margin-top: 8px; }
+.revenue-comparison strong { color: var(--ink); }
+
+.revenue-metrics,
+.revenue-other {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.revenue-metric h2 { font-size: 1rem; }
+
+.revenue-metric strong,
+.revenue-service-amount {
+  display: block;
+  margin-top: 4px;
+  color: var(--navy-800);
+  font: 700 clamp(1.22rem, 2.35vw, 1.9rem)/1.2 var(--font-heading);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.revenue-metric--refund strong { color: var(--copper-600); }
+.revenue-service-amount { font-size: 1.35rem; }
+
+.revenue-chart {
+  --chart-height: 148px;
+  --chart-label-height: 30px;
+}
+
+.revenue-chart__layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.revenue-chart__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: var(--chart-height);
+  text-align: right;
+  font-size: .7rem;
+  color: var(--muted);
+}
+
+.revenue-chart__scroll,
+.revenue-table { overflow-x: auto; }
+
+.revenue-chart__columns {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(28px, 1fr));
+  min-width: calc(var(--columns) * 28px);
+  background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 25%) top / 100% var(--chart-height) no-repeat;
+}
+
+.revenue-chart__bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: var(--chart-height);
+  border-bottom: 1px solid var(--border);
+}
+
+.revenue-bar {
+  width: 30%;
+  max-width: 18px;
+  border-radius: 3px 3px 0 0;
+}
+
+.revenue-bar--gross, .revenue-legend--gross::before { background: var(--navy-700); }
+.revenue-bar--refund, .revenue-legend--refund::before { background: var(--copper-500); }
+
+.revenue-chart__date {
+  display: block;
+  height: var(--chart-label-height);
+  padding-top: 3px;
+  text-align: center;
+  font-size: .63rem;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.revenue-chart__legend {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-size: .76rem;
+}
+
+.revenue-chart__legend span { display: inline-flex; align-items: center; gap: 5px; }
+.revenue-chart__legend span::before { content: ""; width: 10px; height: 10px; border-radius: 2px; }
+
+.revenue-other { grid-template-columns: 1.1fr 1fr; }
+
+.revenue-pricing {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 9px 0 0;
+}
+
+.revenue-pricing dt { font-size: .76rem; color: var(--muted); }
+.revenue-pricing dd { margin: 3px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+
+.revenue-table__hint { display: none; }
+.revenue-table { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.revenue-table .admin-table { min-width: 620px; font-variant-numeric: tabular-nums; }
+.revenue-table th, .revenue-table td { padding: 8px 12px; }
+.revenue-table tbody th { text-align: left; color: var(--ink); }
+.revenue-table td { white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .revenue-filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  .revenue-presets { grid-column: 1 / -1; border-right: 0; padding: 0; }
+}
+
+@media (max-width: 600px) {
+  .revenue-page { gap: 11px; }
+  .revenue-heading { gap: 8px; }
+  .revenue-heading p { font-size: .75rem; }
+  .revenue-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .revenue-filters label:nth-last-of-type(1), .revenue-filters button[type="submit"] { grid-column: 1 / -1; }
+  .revenue-metrics, .revenue-other { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .revenue-panel, .revenue-metric { padding: 12px; }
+  .revenue-table__hint { display: block; }
+  .revenue-presets .button { padding-inline: 7px; font-size: .73rem; }
+}
+
+@media (max-width: 380px) {
+  .revenue-pricing { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .revenue-pricing > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    align-items: baseline;
+    gap: 8px;
+  }
+  .revenue-pricing dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+}

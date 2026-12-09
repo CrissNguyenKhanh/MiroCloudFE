@@ -1,0 +1,24 @@
+/* Commerce content uses the existing account/dashboard shells and type scale. */
+.commerce-workspace h1,
+.account-shell .platform-stack > .section h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.commerce-workspace .dash-main main > .section,
+.account-shell .platform-stack > .section {
+  padding-block: 1rem;
+}
+
+.commerce-workspace .dash-main main > .section > .container,
+.account-shell .platform-stack > .section > .container {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+.account-shell .platform-stack,
+.commerce-workspace .dash-main main {
+  min-width: 0;
+}

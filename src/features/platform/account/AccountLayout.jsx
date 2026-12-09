@@ -14,6 +14,9 @@ export default function AccountLayout() {
     if (item.customerOnly && !hasPermission(PERMISSIONS.BOOKINGS_READ_OWN)) {
       return false;
     }
+    if (item.permission && !hasPermission(item.permission)) {
+      return false;
+    }
     return true;
   });
 

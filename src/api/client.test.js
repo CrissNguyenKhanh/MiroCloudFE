@@ -84,6 +84,30 @@ describe('HTTP client response handling', () => {
     })
   })
 
+  it('ignores a late 401 that belongs to the previous session', async () => {
+    setApiSession({ accessToken: 'old-token', user: { id: 'old-user' } })
+    let respond
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { respond = resolve })))
+    const request = createHttpClient({ baseUrl: 'https://example.test' })
+    const pending = request('/api/v1/bookings/old/payment')
+    const current = { accessToken: 'new-token', user: { id: 'new-user' } }
+    setApiSession(current)
+    respond(response({ status: 401, contentType: 'text/plain' }))
+    await expect(pending).rejects.toMatchObject({ status: 401 })
+    expect(getApiSession()).toEqual(current)
+  })
+
+  it('keeps the session and sends no bearer token for an anonymous catalog request', async () => {
+    const active = { accessToken: 'customer', user: { id: 'user-1' } }
+    setApiSession(active)
+    const fetchMock = vi.fn().mockResolvedValue(response({ status: 401, contentType: 'text/plain' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const request = createHttpClient({ baseUrl: 'https://example.test' })
+    await expect(request('/api/v1/services', { anonymous: true })).rejects.toMatchObject({ status: 401 })
+    expect(fetchMock.mock.calls[0][1].headers.has('Authorization')).toBe(false)
+    expect(getApiSession()).toEqual(active)
+  })
+
   it('sends FormData directly, keeps auth and lets the browser set the multipart boundary', async () => {
     setApiSession({ accessToken: 'upload-token', user: { id: 'admin-1' } })
     const fetchMock = vi.fn().mockResolvedValue(
