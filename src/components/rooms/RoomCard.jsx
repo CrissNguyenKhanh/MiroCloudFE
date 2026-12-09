@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { formatCurrency } from '../../utils/date'
 import RoomCardImage from './RoomCardImage'
 
-export default function RoomCard({ room, search = '' }) {
+export default function RoomCard({ room, search = '', actions = null }) {
   return (
     <article className="room-card">
       <Link className="room-card__image-link" to={`/rooms/${room.id}${search}`} aria-label={`Xem ${room.name}`}>
@@ -33,6 +33,7 @@ export default function RoomCard({ room, search = '' }) {
           </Link>
         </div>
       </div>
+      {actions && <div className="room-card__actions">{actions}</div>}
     </article>
   )
 }

@@ -1,0 +1,23 @@
+.room-card__actions { display: flex; gap: .5rem; padding: 0 1.1rem 1rem; }
+.room-compare-button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border: 1px solid #c7d2d5; border-radius: 999px; background: #fff; color: #234d5f; padding: .5rem .8rem; cursor: pointer; font: inherit; }
+.room-compare-button[aria-pressed="true"] { border-color: #234d5f; font-weight: 700; }
+.compare-tray { position: fixed; z-index: 40; inset: auto 1rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; max-width: 78rem; margin-inline: auto; padding: .75rem 1rem; border: 1px solid #cbd5d7; border-radius: 1rem; background: #fff; box-shadow: 0 8px 30px #17323d24; }
+.compare-tray__rooms, .compare-tray__actions, .compare-tray__item { display: flex; align-items: center; gap: .55rem; }
+.compare-tray__rooms { flex-wrap: wrap; }
+.compare-tray__item { border: 1px solid #d9e0e2; border-radius: 2rem; padding: .3rem .4rem .3rem .75rem; }
+.compare-tray__item button { display: grid; place-items: center; border: 0; border-radius: 50%; background: #edf1f2; width: 1.7rem; height: 1.7rem; cursor: pointer; }
+.compare-tray__actions { flex: 0 0 auto; }
+.compare-page h1 { margin: .35rem 0 1.5rem; }
+.compare-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; border: 1px solid #d9e0e2; border-radius: 1rem; background: #fff; }
+.compare-table { width: 100%; min-width: 46rem; border-collapse: collapse; }
+.compare-table th, .compare-table td { min-width: 11rem; padding: .9rem; border-bottom: 1px solid #e4e9ea; text-align: left; vertical-align: top; }
+.compare-table thead th, .compare-table tbody th { background: #f4f7f7; }
+.compare-table tbody th { min-width: 9rem; }
+.compare-table td strong, .compare-table td small { display: block; margin-top: .3rem; }
+.compare-room-image { display: block; width: 100%; max-width: 15rem; height: 8rem; margin-bottom: .5rem; border-radius: .65rem; overflow: hidden; }
+.compare-room-image img { width: 100%; height: 100%; object-fit: cover; }
+.compare-best { color: #234d5f; }
+.compare-remove { border: 0; background: transparent; color: #234d5f; text-decoration: underline; cursor: pointer; font: inherit; }
+.compare-warning { margin: 1rem 0; padding: .75rem 1rem; border-inline-start: .25rem solid #9a6a20; background: #fff8e9; }
+.compare-warning p { margin: 0 0 .3rem; }
+@media (max-width: 40rem) { .compare-tray { inset-inline: .5rem; bottom: .5rem; align-items: flex-start; flex-direction: column; } }

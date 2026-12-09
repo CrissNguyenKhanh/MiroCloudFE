@@ -18,6 +18,7 @@ import BookingResultPage from "./pages/BookingResultPage";
 import BookingDetailPage from "./pages/BookingDetailPage";
 import MyBookingsPage from "./pages/MyBookingsPage";
 import MyReviewsPage from "./pages/MyReviewsPage";
+import ComparePage from "./pages/ComparePage";
 import NotificationsPage from "./pages/NotificationsPage";
 import AccountLayout from "./features/platform/account/AccountLayout";
 import ProfilePage from "./features/platform/account/ProfilePage";
@@ -53,6 +54,7 @@ import {
   RoleRoute,
 } from "./routes/ProtectedRoute";
 import { ROLES } from "./shared/auth/rbac";
+import { CompareProvider } from "./contexts/CompareContext";
 
 const OperationsCalendarPage = lazy(() => import("./pages/operations/OperationsCalendarPage"));
 const OperationsFrontDeskPage = lazy(() => import("./pages/operations/OperationsFrontDeskPage"));
@@ -84,6 +86,7 @@ function LogoutResetWatcher() {
 
 export default function App() {
   return (
+    <CompareProvider>
     <>
       <LogoutResetWatcher />
       <Routes>
@@ -91,6 +94,7 @@ export default function App() {
           <Route index element={<HomePage />} />
           <Route path="rooms" element={<SearchPage />} />
           <Route path="rooms/:roomId" element={<RoomDetailPage />} />
+          <Route path="compare" element={<ComparePage />} />
           <Route path="help" element={<HelpCenterPage />} />
           <Route
             path="login"
@@ -346,5 +350,6 @@ export default function App() {
         ))}
       </Routes>
     </>
+    </CompareProvider>
   );
 }

@@ -5,6 +5,7 @@ import { api } from '../api'
 import { getErrorMessage } from '../api/errors'
 import { ROOM_TYPES } from '../data/mockData'
 import RoomCard from '../components/rooms/RoomCard'
+import CompareButton from '../components/rooms/CompareButton'
 import SearchForm from '../components/rooms/SearchForm'
 import { EmptyState, ErrorState, LoadingState } from '../components/common/States'
 import { formatCurrency, getDefaultStayRange } from '../utils/date'
@@ -177,7 +178,7 @@ export default function SearchPage() {
               {status === 'success' && rooms.length > 0 && (
                 <>
                   <div className="room-grid room-grid--results">
-                    {rooms.map((room) => <RoomCard room={room} key={room.id} search={detailQuery} />)}
+                    {rooms.map((room) => <RoomCard room={room} key={room.id} search={detailQuery} actions={<CompareButton room={room} />} />)}
                   </div>
                   {(hasPrevious || hasNext) && (
                     <nav className="pagination" aria-label="Phân trang kết quả phòng">

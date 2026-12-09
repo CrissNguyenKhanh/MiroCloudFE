@@ -28,6 +28,7 @@ import {
 import RoomReviews from "../components/reviews/RoomReviews";
 import RoomMediaGallery from "../components/media/RoomMediaGallery";
 import RoomCard from "../components/rooms/RoomCard";
+import CompareButton from "../components/rooms/CompareButton";
 import AvailabilityCalendar from "../components/rooms/AvailabilityCalendar";
 import {
   addDays,
@@ -293,6 +294,7 @@ export default function RoomDetailPage() {
             <strong>{formatCurrency(room.pricePerNight)}</strong>
             <span>/ đêm</span>
           </div>
+          <CompareButton room={room} />
         </div>
         <div className="room-detail__quick-facts">
           <span>
