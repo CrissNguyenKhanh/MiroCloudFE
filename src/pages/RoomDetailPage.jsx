@@ -517,16 +517,17 @@ export default function RoomDetailPage() {
             <button
               className="button button--copper button--full"
               type="submit"
-              disabled={refreshing || isUnavailable}>
+              disabled={refreshing || isUnavailable || room.isBookable === false}>
 
               {refreshing ? commerceI18n.t("commerce:m05a0307a9e") :
 
-              isUnavailable ? commerceI18n.t("commerce:m2b5e1a5f33") : commerceI18n.t("commerce:mc618795c37")
+              room.isBookable === false ? commerceI18n.t("commerce:thachRoomClosed") : isUnavailable ? commerceI18n.t("commerce:m2b5e1a5f33") : commerceI18n.t("commerce:mc618795c37")
 
               }
             </button>
             <p className="booking-panel__assurance">
               <Check size={15} />{" "}{commerceI18n.t("commerce:mf54f5b7f5c")}{" "}
+              {!auth?.isAuthenticated && commerceI18n.t("commerce:thachLoginNext")}
             </p>
           </form>
         </aside>
