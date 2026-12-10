@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/common/State
 import { formatCurrency, getDefaultStayRange } from '../utils/date';
 
 const PAGE_SIZE = 9;
+const MAX_AMENITIES = 10;
 
 const PRICE_OPTIONS = [
 { value: '', get label() {return commerceI18n.t("commerce:md4160716c8");} },
@@ -43,15 +44,31 @@ export default function SearchPage() {
     guests: readNumber(searchParams.get('guests'), 2),
     type: searchParams.get('type') || '',
     maxPrice: searchParams.get('maxPrice') || '',
-    page: readPage(searchParams.get('page'))
-  }), [paramsKey, defaults.checkIn, defaults.checkOut]);
+    amenities: searchParams.get('amenities') || '',
+    page: readPage(searchParams.get('page')),
+  }), [paramsKey, defaults.checkIn, defaults.checkOut])
+  const selectedAmenities = useMemo(
+    () => searchValues.amenities.split(',').filter(Boolean),
+    [searchValues.amenities],
+  )
 
-  const [rooms, setRooms] = useState([]);
-  const [meta, setMeta] = useState(null);
-  const [status, setStatus] = useState('loading');
-  const [error, setError] = useState('');
-  const [mobileFilters, setMobileFilters] = useState(false);
-  const requestIdRef = useRef(0);
+  const [rooms, setRooms] = useState([])
+  const [meta, setMeta] = useState(null)
+  const [status, setStatus] = useState('loading')
+  const [error, setError] = useState('')
+  const [mobileFilters, setMobileFilters] = useState(false)
+  const [amenityOptions, setAmenityOptions] = useState([])
+  const requestIdRef = useRef(0)
+
+  // Danh sách tiện nghi chỉ để dựng bộ lọc: lỗi thì ẩn nhóm lọc, không chặn tìm phòng.
+  useEffect(() => {
+    let active = true
+    Promise.resolve()
+      .then(() => api.rooms.amenities())
+      .then((list) => { if (active) setAmenityOptions(Array.isArray(list) ? list : []) })
+      .catch(() => { if (active) setAmenityOptions([]) })
+    return () => { active = false }
+  }, [])
 
   const loadRooms = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -69,13 +86,14 @@ export default function SearchPage() {
       setStatus('error');
     }
   }, [
-  searchValues.checkIn,
-  searchValues.checkOut,
-  searchValues.guests,
-  searchValues.type,
-  searchValues.maxPrice,
-  searchValues.page]
-  );
+    searchValues.checkIn,
+    searchValues.checkOut,
+    searchValues.guests,
+    searchValues.type,
+    searchValues.maxPrice,
+    searchValues.amenities,
+    searchValues.page,
+  ])
 
   useEffect(() => {
     loadRooms();
@@ -94,16 +112,23 @@ export default function SearchPage() {
     setSearchParams(next);
   };
 
-  const updateStay = (values) => updateParams(values, { resetPage: true });
-  const updateFilter = (key, value) => updateParams({ [key]: value }, { resetPage: true });
+  const updateStay = (values) => updateParams(values, { resetPage: true })
+  const updateFilter = (key, value) => updateParams({ [key]: value }, { resetPage: true })
+  const toggleAmenity = (name) => {
+    const next = selectedAmenities.includes(name)
+      ? selectedAmenities.filter((item) => item !== name)
+      : [...selectedAmenities, name]
+    updateFilter('amenities', next.join(','))
+  }
 
   const clearFilters = () => {
-    const next = new URLSearchParams(searchParams);
-    next.delete('type');
-    next.delete('maxPrice');
-    next.delete('page');
-    setSearchParams(next);
-  };
+    const next = new URLSearchParams(searchParams)
+    next.delete('type')
+    next.delete('maxPrice')
+    next.delete('amenities')
+    next.delete('page')
+    setSearchParams(next)
+  }
 
   const detailQuery = `?${new URLSearchParams({
     checkIn: searchValues.checkIn,
@@ -159,7 +184,26 @@ export default function SearchPage() {
                   {PRICE_OPTIONS.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
                 </select>
               </div>
-              <button className="text-button" type="button" onClick={clearFilters}>{commerceI18n.t("commerce:m91b03fb2c5")}</button>
+              {amenityOptions.length > 0 && (
+                <fieldset className="filter-group filter-group--amenities">
+                  <legend>Tiện nghi</legend>
+                  {amenityOptions.map((name) => {
+                    const checked = selectedAmenities.includes(name)
+                    return (
+                      <label className="amenity-option" key={name}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!checked && selectedAmenities.length >= MAX_AMENITIES}
+                          onChange={() => toggleAmenity(name)}
+                        />
+                        <span>{name}</span>
+                      </label>
+                    )
+                  })}
+                </fieldset>
+              )}
+              <button className="text-button" type="button" onClick={clearFilters}>Xóa bộ lọc</button>
               <div className="filters-panel__note">
                 <strong>{commerceI18n.t("commerce:m703ca08183")}</strong>
                 <p>{commerceI18n.t("commerce:m21560937d8")}</p>
