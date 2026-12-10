@@ -5,8 +5,20 @@ import { Link } from 'react-router-dom';
 import { formatCurrency } from '../../utils/date';
 import RoomCardImage from './RoomCardImage';
 
+// Backend chỉ trả `available`, `nights`, `total_price` khi tìm phòng kèm ngày lưu trú.
+function readStay(room) {
+  const nights = Number(room.nights)
+  const total = Number(room.totalPrice)
+  return {
+    available: room.available === true,
+    nights: Number.isFinite(nights) && nights > 0 ? nights : null,
+    total: Number.isFinite(total) && total >= 0 ? total : null,
+  }
+}
+
 export default function RoomCard({ room, search = '', actions = null }) {
   useCommerceTranslation("commerce");
+  const stay = readStay(room);
   return (
     <article className="room-card">
       <Link className="room-card__image-link" to={`/rooms/${room.id}${search}`} aria-label={`Xem ${room.name}`}>
@@ -24,6 +36,14 @@ export default function RoomCard({ room, search = '', actions = null }) {
             <span>{commerceI18n.t("commerce:mdfa141f734")}</span>
           </div>
         </div>
+        {(stay.available || (stay.nights && stay.total !== null)) && (
+          <div className="room-card__stay">
+            {stay.available && <span className="room-card__status">Còn trống</span>}
+            {stay.nights && stay.total !== null && (
+              <span>{formatCurrency(stay.total)} cho {stay.nights} đêm</span>
+            )}
+          </div>
+        )}
         <div className="room-card__meta">
           <span><UsersRound size={16} /> {room.capacity}{" "}{commerceI18n.t("commerce:m5682784510")}</span>
           <span><Maximize2 size={16} /> {room.size} m²</span>

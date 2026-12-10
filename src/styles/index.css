@@ -1140,6 +1140,36 @@ textarea:focus-visible {
   font-size: 0.71rem;
 }
 
+.room-card__stay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.room-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: #e3f0ea;
+  padding: 3px 10px;
+  color: var(--success);
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.room-card__status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
 .room-card__meta {
   display: flex;
   flex-wrap: wrap;
