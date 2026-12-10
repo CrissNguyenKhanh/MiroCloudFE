@@ -1140,6 +1140,36 @@ textarea:focus-visible {
   font-size: 0.71rem;
 }
 
+.room-card__stay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.room-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: #e3f0ea;
+  padding: 3px 10px;
+  color: var(--success);
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.room-card__status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
 .room-card__meta {
   display: flex;
   flex-wrap: wrap;
@@ -1353,6 +1383,149 @@ textarea:focus-visible {
   margin-top: 9px;
   color: var(--muted);
   font-size: 0.76rem;
+}
+
+/* Homepage: amenities, FAQ, closing call to action */
+.section--amenities {
+  padding: 72px 0 64px;
+}
+
+.section--amenities .section-heading p {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+
+.amenity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.amenity-chip {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--white);
+  padding: 9px 16px;
+  color: var(--navy-900);
+  font-size: 0.86rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.amenity-chip:hover,
+.amenity-chip:focus-visible {
+  border-color: var(--copper-500);
+  background: var(--cream-50);
+}
+
+.faq-section {
+  background: var(--cream-50);
+}
+
+.faq-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 64px;
+  align-items: start;
+}
+
+.faq-list {
+  display: grid;
+  gap: 12px;
+}
+
+.faq-item {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--white);
+  padding: 0 22px;
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  color: var(--navy-900);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary svg {
+  flex: none;
+  transition: transform 0.2s;
+}
+
+.faq-item[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.faq-item p {
+  margin: 0;
+  padding: 0 0 20px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.cta-band {
+  background: var(--navy-950);
+  padding: 56px 0;
+  color: #d4e0e1;
+}
+
+.cta-band__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.cta-band h2 {
+  margin: 0 0 8px;
+  color: var(--white);
+}
+
+.cta-band p {
+  margin: 0;
+}
+
+.cta-band__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.button--outline-light {
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: transparent;
+  color: var(--white);
+}
+
+.button--outline-light:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 860px) {
+  .faq-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .cta-band__inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 /* Shared states and feedback */
@@ -1575,6 +1748,37 @@ textarea:focus-visible {
 
 .filter-group select {
   font-size: 0.84rem;
+}
+
+.filter-group--amenities {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.filter-group--amenities legend {
+  margin-bottom: 7px;
+  padding: 0;
+  color: var(--navy-900);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.filter-group .amenity-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.amenity-option input {
+  width: auto;
+  accent-color: var(--navy-900);
 }
 
 .filters-panel__note {

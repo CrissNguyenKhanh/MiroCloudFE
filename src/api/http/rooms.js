@@ -11,6 +11,14 @@ function setDefined(target, key, value) {
   if (value !== undefined) target[key] = value
 }
 
+// Tiện nghi gửi lên backend dạng `amenities=A,B` (phòng phải có tất cả).
+function amenitiesParam(value) {
+  const list = (Array.isArray(value) ? value : String(value ?? '').split(','))
+    .map((item) => String(item).trim())
+    .filter(Boolean)
+  return list.length ? [...new Set(list)].join(',') : undefined
+}
+
 function searchQuery(filters = {}) {
   const query = {}
   setDefined(query, 'check_in', firstDefined(filters, ['checkIn', 'checkInDate', 'check_in']))
@@ -19,6 +27,7 @@ function searchQuery(filters = {}) {
   setDefined(query, 'room_type', firstDefined(filters, ['roomType', 'type', 'room_type']))
   setDefined(query, 'min_price', firstDefined(filters, ['minPrice', 'min_price']))
   setDefined(query, 'max_price', firstDefined(filters, ['maxPrice', 'max_price']))
+  setDefined(query, 'amenities', amenitiesParam(filters.amenities))
   setDefined(query, 'page', filters.page)
   setDefined(query, 'limit', filters.limit)
   return query
@@ -89,6 +98,11 @@ export function createRoomsHttpApi(request) {
     async search(filters = {}) {
       const response = await request('/api/v1/rooms/search', { query: searchQuery(filters) })
       return mapRoomsCollection(response)
+    },
+
+    // Danh sách tiện nghi hiện có, dùng để dựng bộ lọc.
+    async amenities() {
+      return asCollection(await request('/api/v1/amenities')).data.map((item) => item.name)
     },
 
     async getById(id, filters = {}) {

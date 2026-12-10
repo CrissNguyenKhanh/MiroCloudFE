@@ -1,5 +1,7 @@
+import { useTranslation as useCommerceTranslation } from 'react-i18next'
+import commerceI18n from '../i18n'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Clock3, Coffee, Leaf, ShieldCheck, Sparkles, Waves } from 'lucide-react'
+import { ArrowRight, ChevronDown, Clock3, Coffee, Leaf, ShieldCheck, Sparkles, Waves } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, isMockMode } from '../api'
 import RoomCard from '../components/rooms/RoomCard'
@@ -7,11 +9,28 @@ import SearchForm from '../components/rooms/SearchForm'
 import { EmptyState, ErrorState, LoadingState } from '../components/common/States'
 import { getErrorMessage } from '../api/errors'
 
+const AMENITY_LIMIT = 12
+
+// Nội dung dựa trên quy tắc thật của hệ thống đặt phòng (giờ nhận phòng, hạn hủy, số đêm tối đa).
+const FAQ_ITEMS = ['Checkin', 'MaxNights', 'Cancel', 'Account', 'Overlap', 'Price']
+
 export default function HomePage() {
+  useCommerceTranslation('commerce')
   const [rooms, setRooms] = useState([])
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
+  const [amenities, setAmenities] = useState([])
   const requestIdRef = useRef(0)
+
+  // Tiện nghi lấy từ dữ liệu phòng thật; lỗi thì ẩn khối này, không ảnh hưởng phần còn lại.
+  useEffect(() => {
+    let active = true
+    Promise.resolve()
+      .then(() => api.rooms.amenities())
+      .then((list) => { if (active) setAmenities(Array.isArray(list) ? list.slice(0, AMENITY_LIMIT) : []) })
+      .catch(() => { if (active) setAmenities([]) })
+    return () => { active = false }
+  }, [])
 
   const loadRooms = async () => {
     const requestId = ++requestIdRef.current
@@ -114,12 +133,64 @@ export default function HomePage() {
         </div>
       </section>
 
+      {amenities.length > 0 && (
+        <section className="section section--amenities" aria-labelledby="home-amenities-title">
+          <div className="container">
+            <div className="section-heading">
+              <span className="eyebrow">{commerceI18n.t("commerce:thachAmenityEyebrow")}</span>
+              <h2 id="home-amenities-title">{commerceI18n.t("commerce:thachAmenityHeading")}</h2>
+              <p>{commerceI18n.t("commerce:thachAmenityHint")}</p>
+            </div>
+            <ul className="amenity-chips">
+              {amenities.map((name) => (
+                <li key={name}>
+                  <Link className="amenity-chip" to={`/rooms?amenities=${encodeURIComponent(name)}`}>{name}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
       <section className="section numbers-section">
         <div className="container numbers-grid">
           <div><strong>6</strong><span>hạng phòng</span></div>
           <div><strong>24/7</strong><span>hỗ trợ tại quầy</span></div>
           <div><strong>4.9</strong><span>điểm trải nghiệm mẫu</span></div>
           <div><strong>0</strong><span>phí thanh toán ẩn</span></div>
+        </div>
+      </section>
+
+      <section className="section faq-section" aria-labelledby="home-faq-title">
+        <div className="container faq-layout">
+          <div className="section-heading">
+            <span className="eyebrow">{commerceI18n.t("commerce:thachFaqEyebrow")}</span>
+            <h2 id="home-faq-title">{commerceI18n.t("commerce:thachFaqHeading")}</h2>
+          </div>
+          <div className="faq-list">
+            {FAQ_ITEMS.map((item) => (
+              <details className="faq-item" key={item}>
+                <summary>
+                  <span>{commerceI18n.t('commerce:thachFaq' + item + 'Q')}</span>
+                  <ChevronDown size={18} aria-hidden="true" />
+                </summary>
+                <p>{commerceI18n.t('commerce:thachFaq' + item + 'A')}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="cta-band" aria-labelledby="home-cta-title">
+        <div className="container cta-band__inner">
+          <div>
+            <h2 id="home-cta-title">{commerceI18n.t("commerce:thachCtaHeading")}</h2>
+            <p>{commerceI18n.t("commerce:thachCtaHint")}</p>
+          </div>
+          <div className="cta-band__actions">
+            <Link className="button button--copper" to="/rooms">{commerceI18n.t("commerce:thachCtaBrowse")} <ArrowRight size={17} /></Link>
+            <Link className="button button--outline-light" to="/bookings">{commerceI18n.t("commerce:thachCtaBookings")}</Link>
+          </div>
         </div>
       </section>
     </>

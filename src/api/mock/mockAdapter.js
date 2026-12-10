@@ -321,6 +321,13 @@ function filterRooms(state, filters = {}, options = {}) {
     options,
   );
   const type = normalizeText(filters.roomType ?? filters.type).toLowerCase();
+  const amenities = (
+    Array.isArray(filters.amenities)
+      ? filters.amenities
+      : String(filters.amenities ?? "").split(",")
+  )
+    .map((item) => normalizeText(item))
+    .filter(Boolean);
   const requestedBookable =
     filters.isBookable === undefined || filters.isBookable === ""
       ? null
@@ -341,6 +348,11 @@ function filterRooms(state, filters = {}, options = {}) {
     )
       return false;
     if (type && room.type.toLowerCase() !== type) return false;
+    if (
+      amenities.length &&
+      !amenities.every((item) => (room.amenities ?? []).includes(item))
+    )
+      return false;
     if (guests !== null && room.capacity < guests) return false;
     if (minPrice !== null && room.pricePerNight < minPrice) return false;
     if (maxPrice !== null && room.pricePerNight > maxPrice) return false;
@@ -1624,6 +1636,13 @@ export function createMockApi() {
         return collection(rooms);
       },
 
+      async amenities() {
+        const names = readMockState()
+          .rooms.filter((room) => room.isBookable)
+          .flatMap((room) => room.amenities ?? []);
+        return [...new Set(names)].sort((a, b) => a.localeCompare(b, "vi"));
+      },
+
       async search(filters = {}) {
         const state = readMockState();
         const rooms = filterRooms(state, filters).sort(
@@ -1632,11 +1651,15 @@ export function createMockApi() {
         const result = paginated(rooms, filters, 12);
         const { checkIn, checkOut } = validateDatePair(filters);
         if (checkIn && checkOut) {
-          Object.assign(result.meta, {
-            checkIn,
-            checkOut,
-            nights: calculateNights(checkIn, checkOut),
-          });
+          const nights = calculateNights(checkIn, checkOut);
+          Object.assign(result.meta, { checkIn, checkOut, nights });
+          // Giống backend thật: phòng trong kết quả kèm số đêm, tổng giá và còn trống.
+          result.data = result.data.map((room) => ({
+            ...room,
+            nights,
+            totalPrice: room.pricePerNight * nights,
+            available: true,
+          }));
         }
         return result;
       },
