@@ -38,9 +38,9 @@ export default function RoomCard({ room, search = '', actions = null }) {
         </div>
         {(stay.available || (stay.nights && stay.total !== null)) && (
           <div className="room-card__stay">
-            {stay.available && <span className="room-card__status">Còn trống</span>}
+            {stay.available && <span className="room-card__status">{commerceI18n.t("commerce:thachRoomAvailable")}</span>}
             {stay.nights && stay.total !== null && (
-              <span>{formatCurrency(stay.total)} cho {stay.nights} đêm</span>
+              <span>{commerceI18n.t("commerce:thachStayTotal", { total: formatCurrency(stay.total), nights: stay.nights })}</span>
             )}
           </div>
         )}

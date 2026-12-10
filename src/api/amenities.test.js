@@ -53,7 +53,7 @@ describe("amenities filter - HTTP adapter", () => {
   });
 
   it("loads the amenity list from /rooms/amenities", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: ["Bữa sáng", "Smart TV"] }));
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [{ name: "Bữa sáng", room_count: 2 }, { name: "Smart TV", room_count: 1 }] }));
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await createApi().rooms.amenities();

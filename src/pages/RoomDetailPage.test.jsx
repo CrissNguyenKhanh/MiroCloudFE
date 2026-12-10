@@ -20,7 +20,7 @@ vi.mock("../api", () => ({
   },
   isMockMode: false,
 }));
-vi.mock("../contexts/AuthContext", () => ({ useAuth: () => mocks.auth }));
+vi.mock("../contexts/AuthContext", () => ({ useOptionalAuth: () => mocks.auth, useAuth: () => mocks.auth }));
 vi.mock("../components/reviews/RoomReviews", () => ({ default: () => null }));
 vi.mock("../components/media/RoomMediaGallery", () => ({ default: () => null }));
 
